@@ -847,13 +847,11 @@ def run_fno():
       all_stocks_data.append(s_data)
 
   all_stocks_data.sort(key=lambda x: (x["net_change"] / (x["final_spot"] - x["net_change"])) if (x["final_spot"] - x["net_change"]) > 0 else 0, reverse=True)
-
-  )
   if not all_stocks_data:
     print("⚠️ No stock data fetched. Keeping old sheet data.")
     return
 
-  total_rows_needed = len(all_stocks_data) * 21 + 25
+    total_rows_needed = len(all_stocks_data) * 21 + 25
   fno_sheet = get_or_create_tab(
       TARGET_OC_TAB_NAME, rows=str(total_rows_needed), cols="25"
   )
