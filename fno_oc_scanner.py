@@ -87,6 +87,7 @@ def get_upstox_instruments_map():
 
     eq_map = {}
     lot_map = {}
+    nifty_futs = []
     for item in instruments:
         seg = item.get("segment")
         sym = item.get("trading_symbol") or item.get("name")
@@ -97,7 +98,12 @@ def get_upstox_instruments_map():
             lot = item.get("lot_size")
             if u_sym and lot and u_sym not in lot_map:
                 lot_map[u_sym] = int(lot)
-    return eq_map, lot_map
+            if u_sym == "NIFTY" and item.get("instrument_key"):
+                nifty_futs.append((item.get("expiry", 0), item.get("instrument_key")))
+
+    nifty_futs.sort(key=lambda x: x[0])
+    nifty_fut_key = nifty_futs[0][1] if nifty_futs else None
+    return eq_map, lot_map, nifty_fut_key
 
 def get_filtered_upside_stocks():
     ws = fno_spreadsheet.worksheet(UPSIDE_TAB_NAME)
@@ -822,7 +828,7 @@ def run_fno():
   print(
       f"📋 FNO_Upside માંથી મળેલા {len(stock_symbols)} સ્ટોક્સ: {stock_symbols}"
   )
-  eq_map, lot_map = get_upstox_instruments_map()
+  eq_map, lot_map, nifty_fut_key = get_upstox_instruments_map()
 
   headers = {"Accept": "application/json", "Authorization": f"Bearer {token}"}
   prev_store = load_prev_store()
@@ -862,11 +868,49 @@ def run_fno():
 
   all_updates, all_formats, all_merges = [], [], []
 
-  # 1. સૌથી ઉપર Row 1 અને Row 2 માં NIFTY અને સેક્ટર ઈન્ડેક્સ લાવો
+  # 1. Row 1 અને Row 2: A=NIFTY, B=Nifty Future (ફિક્સ), C થી O=Green પછી Red સેક્ટર
+  nifty_fut_val = "0.0\n0.0 (0.00%)"
+  if nifty_fut_key:
+    try:
+      fq = requests.get(URL_QUOTE, params={"instrument_key": nifty_fut_key}, headers=headers, timeout=15)
+      if fq.status_code == 200:
+        fdata = fq.json().get("data", {}) or {}
+        for _, fitem in fdata.items():
+          fltp = float(fitem.get("last_price", 0) or 0)
+          fohlc = fitem.get("ohlc", {}) or {}
+          fprev = float(fohlc.get("close", 0) or fitem.get("close_price", 0) or 0)
+          fchg = float(fitem.get("net_change", 0) or 0)
+          if fchg == 0 and fltp > 0 and fprev > 0:
+            fchg = fltp - fprev
+          fpct = (fchg / fprev * 100) if fprev > 0 else 0.0
+          nifty_fut_val = f"{fltp:.1f}\n{fchg:.1f} ({fpct:.2f}%)"
+          break
+    except Exception as e:
+      print(f"Nifty Future quote error: {e}")
+
   dash_ws = client.open_by_key("1KPjTSFWFK8HMvQuEKgMecGvGHWAYUPyM4rudv7eradQ").worksheet("Dashboard")
   sector_vals = dash_ws.get("A1:O2")
-  if sector_vals:
-    all_updates.append({"range": "A1:O2", "values": sector_vals})
+  if sector_vals and len(sector_vals) >= 2:
+    import re
+    # A = NIFTY (Dashboard માંથી index 1), B = Nifty Future
+    fixed_headers = [sector_vals[0][1], "Nifty Future"]
+    fixed_values = [sector_vals[1][1], nifty_fut_val]
+
+    # C થી O (index 2 થી આગળના બધા સેક્ટર) ને ટકાવારી મુજબ ગોઠવો
+    other_sectors = []
+    for h, v in zip(sector_vals[0][2:], sector_vals[1][2:]):
+      match = re.search(r'\(([+-]?\d+\.?\d*)%\)', str(v))
+      pct = float(match.group(1)) if match else -999.0
+      other_sectors.append((pct, h, v))
+
+    # સૌથી વધુ ગ્રીન (+%) થી રેડ (-%) મુજબ ગોઠવો
+    other_sectors.sort(key=lambda x: x[0], reverse=True)
+
+    sorted_headers = fixed_headers + [x[1] for x in other_sectors]
+    sorted_values = fixed_values + [x[2] for x in other_sectors]
+    final_sector_vals = [sorted_headers, sorted_values]
+
+    all_updates.append({"range": "A1:O2", "values": final_sector_vals})
     all_formats.append({
         "range": "A1:O1",
         "format": {
@@ -884,17 +928,14 @@ def run_fno():
             "wrapStrategy": "WRAP",
         },
     })
-    if len(sector_vals) >= 2:
-      for col_idx, val in enumerate(sector_vals[1]):
-        if col_idx == 0:
-          continue
-        col_letter = chr(65 + col_idx)
-        is_neg = "(-" in str(val)
-        txt_color = {"red": 0.75, "green": 0.0, "blue": 0.0} if is_neg else {"red": 0.0, "green": 0.50, "blue": 0.0}
-        all_formats.append({
-            "range": f"{col_letter}2",
-            "format": {"textFormat": {"bold": True, "fontSize": 10, "foregroundColor": txt_color}},
-        })
+    for col_idx, val in enumerate(sorted_values):
+      col_letter = chr(65 + col_idx)
+      is_neg = "(-" in str(val)
+      txt_color = {"red": 0.75, "green": 0.0, "blue": 0.0} if is_neg else {"red": 0.0, "green": 0.50, "blue": 0.0}
+      all_formats.append({
+          "range": f"{col_letter}2",
+          "format": {"textFormat": {"bold": True, "fontSize": 10, "foregroundColor": txt_color}},
+      })
 
   # 2. Row 4 (offset=idx * 21 + 3) થી બધા FNO સ્ટોક્સના બ્લોક ગોઠવો
   for idx, s_data in enumerate(all_stocks_data):
