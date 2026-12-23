@@ -17,6 +17,7 @@ UPSIDE_TAB_NAME = "FNO_Upside"
 TARGET_OC_TAB_NAME = "FNO_Stocks"
 PREV_DATA_TAB_NAME = "FNO_OC_PrevDay_Backup"
 MAX_STOCKS = 22
+SOURCE_SHEET_ID = "1KPjTSFWFK8HMvQuEKgMecGvGHWAYUPyM4rudv7eradQ"
 # ====================
 
 creds_dict = json.loads(os.environ.get("GCP_CREDENTIALS"))
@@ -846,7 +847,7 @@ def run_fno():
     print("⚠️ No stock data fetched. Keeping old sheet data.")
     return
 
-  total_rows_needed = len(all_stocks_data) * 21 + 20
+  total_rows_needed = len(all_stocks_data) * 21 + 25
   fno_sheet = get_or_create_tab(
       TARGET_OC_TAB_NAME, rows=str(total_rows_needed), cols="25"
   )
@@ -860,16 +861,48 @@ def run_fno():
     pass
 
   all_updates, all_formats, all_merges = [], [], []
+
+  # 1. સૌથી ઉપર Row 1 અને Row 2 માં NIFTY અને સેક્ટર ઈન્ડેક્સ લાવો
+  dash_ws = client.open_by_key("1KPjTSFWFK8HMvQuEKgMecGvGHWAYUPyM4rudv7eradQ").worksheet("Dashboard")
+  sector_vals = dash_ws.get("A1:O2")
+  if sector_vals:
+    all_updates.append({"range": "A1:O2", "values": sector_vals})
+    all_formats.append({
+        "range": "A1:O1",
+        "format": {
+            "backgroundColor": {"red": 0.90, "green": 0.93, "blue": 0.98},
+            "textFormat": {"bold": True, "fontSize": 10},
+            "horizontalAlignment": "CENTER",
+        },
+    })
+    all_formats.append({
+        "range": "A2:O2",
+        "format": {
+            "backgroundColor": {"red": 0.96, "green": 0.97, "blue": 0.99},
+            "textFormat": {"bold": True, "fontSize": 10},
+            "horizontalAlignment": "CENTER",
+            "wrapStrategy": "WRAP",
+        },
+    })
+    if len(sector_vals) >= 2:
+      for col_idx, val in enumerate(sector_vals[1]):
+        if col_idx == 0:
+          continue
+        col_letter = chr(65 + col_idx)
+        is_neg = "(-" in str(val)
+        txt_color = {"red": 0.75, "green": 0.0, "blue": 0.0} if is_neg else {"red": 0.0, "green": 0.50, "blue": 0.0}
+        all_formats.append({
+            "range": f"{col_letter}2",
+            "format": {"textFormat": {"bold": True, "fontSize": 10, "foregroundColor": txt_color}},
+        })
+
+  # 2. Row 4 (offset=idx * 21 + 3) થી બધા FNO સ્ટોક્સના બ્લોક ગોઠવો
   for idx, s_data in enumerate(all_stocks_data):
-    u, f, m = prepare_stock_block(s_data, ist_now, offset=idx * 21)
+    u, f, m = prepare_stock_block(s_data, ist_now, offset=idx * 21 + 3)
     all_updates.extend(u)
     all_formats.extend(f)
     all_merges.extend(m)
-    print(
-        f"✅ #{idx+1} {s_data['stock_name']} (Lot: {s_data['lot_size']} |"
-        f" {'BULLISH' if s_data['is_bullish'] else 'BEARISH'} |"
-        f" PCR={s_data['pcr_val']})"
-    )
+    print(f"✅ #{idx+1} {s_data['stock_name']} (Lot: {s_data['lot_size']} | {'BULLISH' if s_data['is_bullish'] else 'BEARISH'} | PCR={s_data['pcr_val']})")
 
   merge_reqs = [
       {
@@ -887,7 +920,7 @@ def run_fno():
   if all_formats:
     fno_sheet.batch_format(all_formats)
   save_prev_store(prev_store)
-  print("🎉 All FNO Stocks Option Chain updated successfully!")
+  print("🎉 All FNO Stocks Option Chain & Sector Index updated successfully!")
 
 if __name__ == "__main__":
   run_fno()
