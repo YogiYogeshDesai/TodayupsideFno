@@ -1,33 +1,29 @@
 from datetime import datetime
+import json
+import os
 import gspread
 from oauth2client.service_account import ServiceAccountCredentials
 import pandas as pd
 import pytz
 
 # ====== CONFIG ======
-JSON_KEY_FILE = "gifted-kit-464813-m4.json"
-
 # સોર્સ શીટ (જ્યાંથી 217 FNO સ્ટોક્સ ફિલ્ટર કરવાના છે)
 SOURCE_SHEET_NAME = "yogi_3000"
 SOURCE_TAB_NAME = "Dashboard"
 
-# ટોકન શીટ (જરૂર પડે તો ભવિષ્યમાં Upstox API માટે)
-TOKEN_SHEET_NAME = "Upstox_Option_Chain"
-TOKEN_TAB_NAME = "CurrentExp.Dec15"
-TOKEN_CELL = "B1"
-
-# ટાર્ગેટ શીટ (જ્યાં FNO અપસાઇડ સ્ટોક્સ મોકલવાના છે)
-FNO_SHEET_NAME = "Upstox_FNO_Stocks"
-FNO_LIVE_TAB_NAME = "FNO_Upside"  # લાઈવ અપસાઇડ સ્ટોક્સ ટેબ
-PREV_DATA_TAB_NAME = "FNO_PrevDay_Backup"  # બેકઅપ ટેબ
+# ટાર્ગેટ શીટ (તમે નવી બનાવેલી Google Sheet નું એક્ઝેક્ટ નામ)
+FNO_SHEET_NAME = "Todatupside_fno"
+FNO_LIVE_TAB_NAME = "FNO_Upside"  # લાઈવ અપસાઇડ સ્ટોક્સ ટેબ (ઓટોમેટિક બની જશે)
+PREV_DATA_TAB_NAME = "FNO_PrevDay_Backup"  # બેકઅપ ટેબ (ઓટોમેટિક બની જશે)
 # ====================
 
-# 1. Google Sheets સાથે કનેક્ટ કરો
+# 1. GitHub Secret (GCP_CREDENTIALS) દ્વારા Google Sheets સાથે કનેક્ટ કરો
 scope = [
     "https://google.com",
     "https://googleapis.com",
 ]
-creds = ServiceAccountCredentials.from_json_keyfile_name(JSON_KEY_FILE, scope)
+creds_dict = json.loads(os.environ["GCP_CREDENTIALS"])
+creds = ServiceAccountCredentials.from_json_keyfile_dict(creds_dict, scope)
 client = gspread.authorize(creds)
 
 # 2. સોર્સ શીટ (yogi_3000 -> Dashboard) માંથી ડેટા વાંચો
@@ -65,7 +61,7 @@ fno_upside = df[
 # સૌથી વધુ વધેલા (Change %) સ્ટોકને સૌથી ઉપર ગોઠવો
 fno_upside = fno_upside.sort_values(by="Change %", ascending=False)
 
-# 5. ટાર્ગેટ શીટ (Upstox_FNO_Stocks) ખોલો
+# 5. ટાર્ગેટ શીટ (Todatupside_fno) ખોલો
 target_spreadsheet = client.open(FNO_SHEET_NAME)
 
 
