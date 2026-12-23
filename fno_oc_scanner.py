@@ -12,7 +12,7 @@ TOKEN_SHEET_NAME = "Upstox_Option_Chain"
 TOKEN_TAB_NAME = "CurrentExp.Dec15"
 TOKEN_CELL = "B1"
 
-FNO_SHEET_ID = "અહીં_તમારી_Todatupside_fno_શીટનો_ID_પેસ્ટ_કરો"
+FNO_SHEET_ID = "18JQJ84cl8DusMQZwaG5-llaMg6nltl0dBsFpr91DqZo"
 UPSIDE_TAB_NAME = "FNO_Upside"
 TARGET_OC_TAB_NAME = "FNO_Stocks"
 PREV_DATA_TAB_NAME = "FNO_OC_PrevDay_Backup"
