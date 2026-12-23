@@ -6,8 +6,8 @@ import pandas as pd
 import pytz
 
 # ====== CONFIG ======
-# સોર્સ શીટ: Yogi_3000_Screener (તમારા સ્ક્રીનશોટ મુજબનું સાચું નામ અને ID)
-SOURCE_SHEET_ID = "1KPjTSFWFK8HMVQuEKgMecGvGHWAYUPyM4rudv7eradQ"
+# તમારી અસલી URL માંથી લીધેલો એક્ઝેક્ટ ID (સ્મોલ 'v' સાથે)
+SOURCE_SHEET_ID = "1KPjTSFWFK8HMvQuEKgMecGvGHWAYUPyM4rudv7eradQ"
 SOURCE_TAB_NAME = "Dashboard"
 
 # ટાર્ગેટ શીટ: Todatupside_fno
