@@ -79,7 +79,7 @@ PREV_HEADERS = [
     "p_today_last",
 ]
 def get_upstox_instruments_map():
-    url = "https://" + "https://upstox.com"
+    url = "https:" + "//assets." + "upstox." + "com/market-quote/instruments/exchange/NSE.json.gz"
     resp = requests.get(url, timeout=30)
     with gzip.GzipFile(fileobj=io.BytesIO(resp.content)) as f:
         instruments = json.loads(f.read().decode("utf-8"))
@@ -153,7 +153,7 @@ def save_prev_store(store):
     prev_data_sheet.batch_format([
         {"range": "C7:U7", "format": {"backgroundColor": {"red": 0.92, "green": 0.92, "blue": 0.92}, "textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}}
     ])
-BASE_UPSTOX = "https://" + "https://upstox.com"
+BASE_UPSTOX = "https:" + "//api." + "upstox." + "com/v2"
 URL_CONTRACT = BASE_UPSTOX + "/option/contract"
 URL_CHAIN = BASE_UPSTOX + "/option/chain"
 URL_QUOTE = BASE_UPSTOX + "/market-quote/quotes"
