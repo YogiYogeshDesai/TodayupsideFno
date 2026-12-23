@@ -6,9 +6,15 @@ import pandas as pd
 import pytz
 
 # ====== CONFIG ======
-# તમારી અસલી URL માંથી લીધેલો એક્ઝેક્ટ ID (સ્મોલ 'v' સાથે)
 SOURCE_SHEET_ID = "1KPjTSFWFK8HMvQuEKgMecGvGHWAYUPyM4rudv7eradQ"
 SOURCE_TAB_NAME = "Dashboard"
+
+# અહીં TARGET_SHEET_NAME ની જગ્યાએ TARGET_SHEET_ID લખો:
+TARGET_SHEET_ID = "18JQJ84cl8DusMQZwaG5-llaMg6nltl0dBsFpr91DqZo"
+FNO_LIVE_TAB_NAME = "FNO_Upside"
+PREV_DATA_TAB_NAME = "FNO_PrevDay_Backup"
+# ====================
+
 
 # ટાર્ગેટ શીટ: Todatupside_fno
 TARGET_SHEET_NAME = "Todayupside_fno"
