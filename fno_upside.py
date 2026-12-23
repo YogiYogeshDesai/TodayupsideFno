@@ -11,7 +11,7 @@ SOURCE_SHEET_ID = "1KPjTSFWFK8HMvQuEKgMecGvGHWAYUPyM4rudv7eradQ"
 SOURCE_TAB_NAME = "Dashboard"
 
 # ટાર્ગેટ શીટ: Todatupside_fno
-TARGET_SHEET_NAME = "Todatupside_fno"
+TARGET_SHEET_NAME = "Todayupside_fno"
 FNO_LIVE_TAB_NAME = "FNO_Upside"
 PREV_DATA_TAB_NAME = "FNO_PrevDay_Backup"
 # ====================
@@ -56,7 +56,7 @@ fno_upside = df[
 fno_upside = fno_upside.sort_values(by="Change %", ascending=False)
 
 # 5. ટાર્ગેટ શીટ (Todatupside_fno) ખોલો
-target_spreadsheet = client.open(TARGET_SHEET_NAME)
+target_spreadsheet = client.open_by_key(TARGET_SHEET_ID)
 
 def get_or_create_tab(spreadsheet, tab_name):
   try:
