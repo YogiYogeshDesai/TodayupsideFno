@@ -851,7 +851,7 @@ def run_fno():
     print("⚠️ No stock data fetched. Keeping old sheet data.")
     return
 
-    total_rows_needed = len(all_stocks_data) * 21 + 25
+  total_rows_needed = len(all_stocks_data) * 21 + 25
   fno_sheet = get_or_create_tab(
       TARGET_OC_TAB_NAME, rows=str(total_rows_needed), cols="25"
   )
