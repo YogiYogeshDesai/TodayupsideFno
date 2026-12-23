@@ -18,13 +18,8 @@ PREV_DATA_TAB_NAME = "FNO_PrevDay_Backup"  # બેકઅપ ટેબ (ઓટ�
 # ====================
 
 # 1. GitHub Secret (GCP_CREDENTIALS) દ્વારા Google Sheets સાથે કનેક્ટ કરો
-scope = [
-    "https://google.com",
-    "https://googleapis.com",
-]
 creds_dict = json.loads(os.environ["GCP_CREDENTIALS"])
-creds = ServiceAccountCredentials.from_json_keyfile_dict(creds_dict, scope)
-client = gspread.authorize(creds)
+client = gspread.service_account_from_dict(creds_dict)
 
 # 2. સોર્સ શીટ (yogi_3000 -> Dashboard) માંથી ડેટા વાંચો
 source_ws = client.open(SOURCE_SHEET_NAME).worksheet(SOURCE_TAB_NAME)
