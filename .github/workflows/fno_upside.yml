@@ -1,4 +1,4 @@
-name: Update Upstox FNO Stocks
+name: Update Todatupside FNO
 
 on:
   schedule:
@@ -23,4 +23,6 @@ jobs:
         run: pip install pandas gspread oauth2client pytz
 
       - name: Run FNO Upside Script
+        env:
+          GCP_CREDENTIALS: ${{ secrets.GCP_CREDENTIALS }}
         run: python fno_upside.py
