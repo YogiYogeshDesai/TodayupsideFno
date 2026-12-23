@@ -2,27 +2,26 @@ from datetime import datetime
 import json
 import os
 import gspread
-from oauth2client.service_account import ServiceAccountCredentials
 import pandas as pd
 import pytz
 
 # ====== CONFIG ======
-# સોર્સ શીટ (જ્યાંથી 217 FNO સ્ટોક્સ ફિલ્ટર કરવાના છે)
-SOURCE_SHEET_NAME = "yogi_3000"
+# સોર્સ શીટ: Yogi_3000_Screener (તમારા સ્ક્રીનશોટ મુજબનું સાચું નામ અને ID)
+SOURCE_SHEET_ID = "1KPjTSFWFK8HMVQuEKgMecGvGHWAYUPyM4rudv7eradQ"
 SOURCE_TAB_NAME = "Dashboard"
 
-# ટાર્ગેટ શીટ (તમે નવી બનાવેલી Google Sheet નું એક્ઝેક્ટ નામ)
-FNO_SHEET_NAME = "Todatupside_fno"
-FNO_LIVE_TAB_NAME = "FNO_Upside"  # લાઈવ અપસાઇડ સ્ટોક્સ ટેબ (ઓટોમેટિક બની જશે)
-PREV_DATA_TAB_NAME = "FNO_PrevDay_Backup"  # બેકઅપ ટેબ (ઓટોમેટિક બની જશે)
+# ટાર્ગેટ શીટ: Todatupside_fno
+TARGET_SHEET_NAME = "Todatupside_fno"
+FNO_LIVE_TAB_NAME = "FNO_Upside"
+PREV_DATA_TAB_NAME = "FNO_PrevDay_Backup"
 # ====================
 
 # 1. GitHub Secret (GCP_CREDENTIALS) દ્વારા Google Sheets સાથે કનેક્ટ કરો
 creds_dict = json.loads(os.environ["GCP_CREDENTIALS"])
 client = gspread.service_account_from_dict(creds_dict)
 
-# 2. સોર્સ શીટ (yogi_3000 -> Dashboard) માંથી ડેટા વાંચો
-source_ws = client.open(SOURCE_SHEET_NAME).worksheet(SOURCE_TAB_NAME)
+# 2. સોર્સ શીટ (Yogi_3000_Screener -> Dashboard) માંથી ડેટા વાંચો
+source_ws = client.open_by_key(SOURCE_SHEET_ID).worksheet(SOURCE_TAB_NAME)
 all_values = source_ws.get_all_values()
 
 headers = all_values[6][:15]  # Row 7 (A7:O7) હેડર
@@ -57,15 +56,13 @@ fno_upside = df[
 fno_upside = fno_upside.sort_values(by="Change %", ascending=False)
 
 # 5. ટાર્ગેટ શીટ (Todatupside_fno) ખોલો
-target_spreadsheet = client.open(FNO_SHEET_NAME)
-
+target_spreadsheet = client.open(TARGET_SHEET_NAME)
 
 def get_or_create_tab(spreadsheet, tab_name):
   try:
     return spreadsheet.worksheet(tab_name)
   except gspread.WorksheetNotFound:
     return spreadsheet.add_worksheet(title=tab_name, rows="300", cols="20")
-
 
 live_ws = get_or_create_tab(target_spreadsheet, FNO_LIVE_TAB_NAME)
 backup_ws = get_or_create_tab(target_spreadsheet, PREV_DATA_TAB_NAME)
@@ -93,5 +90,5 @@ if current_time.hour == 15 and current_time.minute >= 25:
 
 print(
     f"Success: {len(fno_upside)} FNO upside stocks updated in"
-    f" '{FNO_SHEET_NAME} -> {FNO_LIVE_TAB_NAME}'"
+    f" '{TARGET_SHEET_NAME} -> {FNO_LIVE_TAB_NAME}'"
 )
