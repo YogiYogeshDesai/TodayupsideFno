@@ -846,8 +846,8 @@ def run_fno():
     if s_data:
       all_stocks_data.append(s_data)
 
-  all_stocks_data.sort(
-      key=lambda x: (x["is_bullish"], x["pcr_val"]), reverse=True
+  all_stocks_data.sort(key=lambda x: (x["net_change"] / (x["final_spot"] - x["net_change"])) if (x["final_spot"] - x["net_change"]) > 0 else 0, reverse=True)
+
   )
   if not all_stocks_data:
     print("⚠️ No stock data fetched. Keeping old sheet data.")
