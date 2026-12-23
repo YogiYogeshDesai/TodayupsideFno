@@ -291,21 +291,26 @@ def get_nearest_expiry(headers, inst_key, ist_now):
   except Exception as e:
     print(f"Expiry error ({inst_key}): {e}")
   return None
+        if final_spot >= res_strike:
+        alert_text = f"🚀 RES BREAKOUT ({res_disp}) + CALL UNWIND" if res_oi_chg < 0 else f"🚀 RES BREAKOUT ({res_disp})"
+        alert_bg = bright_green_bg
+    elif final_spot <= sup_strike:
+        alert_text = f"🔻 SUP BREAKDOWN ({sup_disp}) + PUT UNWIND" if sup_oi_chg < 0 else f"🔻 SUP BREAKDOWN ({sup_disp})"
+        alert_bg = dark_red_bg
+    elif final_spot >= res_strike * 0.997 and res_oi_chg < 0:
+        alert_text = f"⚠️ RES {res_disp} WEAK (Call Unwind)"
+        alert_bg = {"red": 0.85, "green": 0.98, "blue": 0.85}
     elif final_spot <= sup_strike * 1.003 and sup_oi_chg < 0:
-      alert_text = f"⚠️ SUP {sup_disp} WEAK (Put Unwind)"
-      alert_bg = {"red": 1.0, "green": 0.88, "blue": 0.88}
+        alert_text = f"⚠️ SUP {sup_disp} WEAK (Put Unwind)"
+        alert_bg = {"red": 1.0, "green": 0.88, "blue": 0.88}
     else:
-      alert_text = "⏳ IN RANGE (No Breakout)"
-      alert_bg = {"red": 0.94, "green": 0.94, "blue": 0.94}
+        alert_text = "⏳ IN RANGE (No Breakout)"
+        alert_bg = {"red": 0.94, "green": 0.94, "blue": 0.94}
     merges = [
-        f"J{r5}:L{r5}",
-        f"O{r7}:R{r7}",
-        f"N{r4}:O{r4}",
-        f"P{r1}:Q{r1}",
-        f"R{r1}:S{r1}",
-        f"N{r6}:O{r6}",
-        f"R{r6}:U{r6}",
+        f"J{r5}:L{r5}", f"O{r7}:R{r7}", f"N{r4}:O{r4}",
+        f"P{r1}:Q{r1}", f"R{r1}:S{r1}", f"N{r6}:O{r6}", f"R{r6}:U{r6}"
     ]
+    
     updates = [
         {"range": f"A{r1}", "values": [[stock_name]]},
         {"range": f"A{r2}", "values": [[f"{expiry_date} | Lot: {lot_size}"]]},
