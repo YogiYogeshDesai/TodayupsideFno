@@ -764,9 +764,17 @@ def run_fno():
     if fno_sheet.row_count < total_rows_needed:
         fno_sheet.resize(rows=total_rows_needed, cols=25)
 
-    fno_sheet.batch_clear([f"A1:W{total_rows_needed}"])
+    clear_rows = max(fno_sheet.row_count, total_rows_needed)
+    fno_sheet.batch_clear([f"A1:W{clear_rows}"])
+    fno_sheet.format(
+        f"A1:W{clear_rows}",
+        {
+            "backgroundColor": {"red": 1.0, "green": 1.0, "blue": 1.0},
+            "textFormat": {"bold": False, "foregroundColor": {"red": 0.0, "green": 0.0, "blue": 0.0}},
+        },
+    )
     try:
-        fno_sheet.unmerge_cells(f"A1:W{total_rows_needed}")
+        fno_sheet.unmerge_cells(f"A1:W{clear_rows}")
     except Exception:
         pass
 
