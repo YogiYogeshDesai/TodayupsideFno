@@ -16,6 +16,7 @@ TOKEN_CELL = "B1"
 FNO_SHEET_ID = "18JQJ84cl8DusMQZwaG5-llaMg6nltl0dBsFpr91DqZo"
 UPSIDE_TAB_NAME = "FNO_Upside"
 TARGET_OC_TAB_NAME = "FNO_Stocks"
+STOCK_LIST_TAB_NAME = "Today_UpStocklist"
 PREV_DATA_TAB_NAME = "FNO_OC_PrevDay_Backup"
 MAX_STOCKS = 22
 SOURCE_SHEET_ID = "1KPjTSFWFK8HMvQuEKgMecGvGHWAYUPyM4rudv7eradQ"
@@ -846,6 +847,28 @@ def run_fno():
     if all_formats:
         fno_sheet.batch_format(all_formats)
     save_prev_store(prev_store)
+        # 3. નવી શીટ (FNO_Stock_Names) માં FNO_Stocks ના બધા સ્ટોક નામ લખો
+    list_sheet = get_or_create_tab(STOCK_LIST_TAB_NAME, rows="100", cols="10")
+    list_sheet.clear()
+    list_rows = [["No.", "Symbol", "Lot Size", "Spot Price", "Change (%)", "PCR", "Trend"]]
+    for idx, s in enumerate(all_stocks_data, start=1):
+        p_cls = s["final_spot"] - s["net_change"]
+        pct = (s["net_change"] / p_cls * 100) if p_cls > 0 else 0.0
+        list_rows.append([
+            idx,
+            s["stock_name"],
+            s["lot_size"],
+            round(float(s["final_spot"]), 2),
+            f"{s['net_change']:+.2f} ({pct:+.2f}%)",
+            s["pcr_val"],
+            "BULLISH" if s["is_bullish"] else "BEARISH",
+        ])
+    list_sheet.update("A1", list_rows, value_input_option="USER_ENTERED")
+    list_sheet.batch_format([
+        {"range": "A1:G1", "format": {"backgroundColor": {"red": 0.90, "green": 0.93, "blue": 0.98}, "textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}}
+    ])
+    print(f"📋 {STOCK_LIST_TAB_NAME} ટેબમાં {len(all_stocks_data)} સ્ટોક્સના નામ અપડેટ થઈ ગયા!")
+
     print("🎉 All FNO Stocks Option Chain & Sector Index updated successfully!")
 
 if __name__ == "__main__":
