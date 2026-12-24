@@ -393,7 +393,7 @@ def prepare_stock_block(data, ist_now, offset=0):
 
     prev_close = final_spot - net_change
     pct_change = (net_change / prev_close * 100) if prev_close > 0 else 0.0
-    chg_pct_str = f"{net_change:+.2f} ({pct_change:+.2f}%)"
+    chg_pct_str = f"'{net_change:+.2f} ({pct_change:+.2f}%)"
 
     near_df = df.iloc[s_start:s_end]
     today_call_chg = int(near_df["C_OI_Chg"].sum())
