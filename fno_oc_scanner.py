@@ -847,7 +847,7 @@ def run_fno():
     if all_formats:
         fno_sheet.batch_format(all_formats)
     save_prev_store(prev_store)
-    # 3. નવી શીટ (Today_UpStocklist) માં 15 કોલમ + PCR + Trend લખો
+        # 3. નવી શીટ (Today_UpStocklist) માં Row 4 થી 15 કોલમ + PCR + Trend લખો (Row 1-3 સુરક્ષિત રાખીને)
     upside_ws = fno_spreadsheet.worksheet(UPSIDE_TAB_NAME)
     u_vals = upside_ws.get_all_values()
     if len(u_vals) >= 3:
@@ -860,16 +860,17 @@ def run_fno():
         final_list_rows = [u_headers]
         trend_formats = [
             {
-                "range": "A1:Q1",
+                "range": "A4:Q4",
                 "format": {
                     "backgroundColor": {"red": 0.90, "green": 0.93, "blue": 0.98},
                     "textFormat": {"bold": True, "fontSize": 10},
                     "horizontalAlignment": "CENTER",
+                    "wrapStrategy": "WRAP",
                 },
             }
         ]
 
-        row_num = 2
+        row_num = 5
         for s in all_stocks_data:
             sym = s["stock_name"]
             if sym in u_map:
@@ -891,10 +892,18 @@ def run_fno():
                 row_num += 1
 
         list_sheet = get_or_create_tab(STOCK_LIST_TAB_NAME, rows="100", cols="20")
-        list_sheet.clear()
-        list_sheet.update("A1", final_list_rows, value_input_option="USER_ENTERED")
+        list_sheet.batch_clear(["A4:Q100"])
+        list_sheet.format(
+            "A5:Q100",
+            {
+                "backgroundColor": {"red": 1.0, "green": 1.0, "blue": 1.0},
+                "textFormat": {"bold": False},
+            },
+        )
+        list_sheet.update("A4", final_list_rows, value_input_option="USER_ENTERED")
         list_sheet.batch_format(trend_formats)
-        print("Today_UpStocklist with Trend updated successfully!")
+        print("Today_UpStocklist updated from Row 4 successfully!")
 
 if __name__ == "__main__":
     run_fno()
+
