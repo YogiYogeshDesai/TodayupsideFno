@@ -847,28 +847,36 @@ def run_fno():
     if all_formats:
         fno_sheet.batch_format(all_formats)
     save_prev_store(prev_store)
-        # 3. નવી શીટ (FNO_Stock_Names) માં FNO_Stocks ના બધા સ્ટોક નામ લખો
-    list_sheet = get_or_create_tab(STOCK_LIST_TAB_NAME, rows="100", cols="10")
-    list_sheet.clear()
-    list_rows = [["No.", "Symbol", "Lot Size", "Spot Price", "Change (%)", "PCR", "Trend"]]
-    for idx, s in enumerate(all_stocks_data, start=1):
-        p_cls = s["final_spot"] - s["net_change"]
-        pct = (s["net_change"] / p_cls * 100) if p_cls > 0 else 0.0
-        list_rows.append([
-            idx,
-            s["stock_name"],
-            s["lot_size"],
-            round(float(s["final_spot"]), 2),
-            f"{s['net_change']:+.2f} ({pct:+.2f}%)",
-            s["pcr_val"],
-            "BULLISH" if s["is_bullish"] else "BEARISH",
-        ])
-    list_sheet.update("A1", list_rows, value_input_option="USER_ENTERED")
-    list_sheet.batch_format([
-        {"range": "A1:G1", "format": {"backgroundColor": {"red": 0.90, "green": 0.93, "blue": 0.98}, "textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}}
-    ])
-    print(f"📋 {STOCK_LIST_TAB_NAME} ટેબમાં {len(all_stocks_data)} સ્ટોક્સના નામ અપડેટ થઈ ગયા!")
+            # 3. નવી શીટ (Today_UpStocklist) માં FNO_Upside જેવા જ 15 કોલમમાં ડેટા લખો
+    upside_ws = fno_spreadsheet.worksheet(UPSIDE_TAB_NAME)
+    u_vals = upside_ws.get_all_values()
+    if len(u_vals) >= 3:
+        u_headers = u_vals[1][:15]
+        u_map = {}
+        for r in u_vals[2:]:
+            if len(r) >= 15 and r[1].strip():
+                u_map[r[1].strip()] = r[:15]
 
+        final_list_rows = [u_headers]
+        for s in all_stocks_data:
+            sym = s["stock_name"]
+            if sym in u_map:
+                final_list_rows.append(u_map[sym])
+
+        list_sheet = get_or_create_tab(STOCK_LIST_TAB_NAME, rows="100", cols="20")
+        list_sheet.clear()
+        list_sheet.update("A1", final_list_rows, value_input_option="USER_ENTERED")
+        list_sheet.batch_format([
+            {
+                "range": "A1:O1",
+                "format": {
+                    "backgroundColor": {"red": 0.90, "green": 0.93, "blue": 0.98},
+                    "textFormat": {"bold": True, "fontSize": 10},
+                    "horizontalAlignment": "CENTER",
+                },
+            }
+        ])
+        print(f"📋 {STOCK_LIST_TAB_NAME} ટેબમાં {len(final_list_rows)-1} સ્ટોક્સ અપડેટ થઈ ગયા!"
     print("🎉 All FNO Stocks Option Chain & Sector Index updated successfully!")
 
 if __name__ == "__main__":
