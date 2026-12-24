@@ -847,37 +847,54 @@ def run_fno():
     if all_formats:
         fno_sheet.batch_format(all_formats)
     save_prev_store(prev_store)
-            # 3. નવી શીટ (Today_UpStocklist) માં FNO_Upside જેવા જ 15 કોલમમાં ડેટા લખો
+    # 3. નવી શીટ (Today_UpStocklist) માં 15 કોલમ + PCR + Trend લખો
     upside_ws = fno_spreadsheet.worksheet(UPSIDE_TAB_NAME)
     u_vals = upside_ws.get_all_values()
     if len(u_vals) >= 3:
-        u_headers = u_vals[1][:15]
+        u_headers = u_vals[1][:15] + ["PCR", "Trend"]
         u_map = {}
         for r in u_vals[2:]:
             if len(r) >= 15 and r[1].strip():
                 u_map[r[1].strip()] = r[:15]
 
         final_list_rows = [u_headers]
-        for s in all_stocks_data:
-            sym = s["stock_name"]
-            if sym in u_map:
-                final_list_rows.append(u_map[sym])
-
-        list_sheet = get_or_create_tab(STOCK_LIST_TAB_NAME, rows="100", cols="20")
-        list_sheet.clear()
-        list_sheet.update("A1", final_list_rows, value_input_option="USER_ENTERED")
-        list_sheet.batch_format([
+        trend_formats = [
             {
-                "range": "A1:O1",
+                "range": "A1:Q1",
                 "format": {
                     "backgroundColor": {"red": 0.90, "green": 0.93, "blue": 0.98},
                     "textFormat": {"bold": True, "fontSize": 10},
                     "horizontalAlignment": "CENTER",
                 },
             }
-        ])
-        print(f"📋 {STOCK_LIST_TAB_NAME} ટેબમાં {len(final_list_rows)-1} સ્ટોક્સ અપડેટ થઈ ગયા!"
-    print("🎉 All FNO Stocks Option Chain & Sector Index updated successfully!")
+        ]
+
+        row_num = 2
+        for s in all_stocks_data:
+            sym = s["stock_name"]
+            if sym in u_map:
+                trend_txt = "BULLISH" if s["is_bullish"] else "BEARISH"
+                final_list_rows.append(u_map[sym] + [s["pcr_val"], trend_txt])
+                bg_col = (
+                    {"red": 0.72, "green": 0.88, "blue": 0.80}
+                    if s["is_bullish"]
+                    else {"red": 0.96, "green": 0.80, "blue": 0.80}
+                )
+                trend_formats.append({
+                    "range": f"Q{row_num}",
+                    "format": {
+                        "backgroundColor": bg_col,
+                        "textFormat": {"bold": True, "fontSize": 10},
+                        "horizontalAlignment": "CENTER",
+                    },
+                })
+                row_num += 1
+
+        list_sheet = get_or_create_tab(STOCK_LIST_TAB_NAME, rows="100", cols="20")
+        list_sheet.clear()
+        list_sheet.update("A1", final_list_rows, value_input_option="USER_ENTERED")
+        list_sheet.batch_format(trend_formats)
+        print("Today_UpStocklist with Trend updated successfully!")
 
 if __name__ == "__main__":
     run_fno()
