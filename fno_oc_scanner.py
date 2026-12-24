@@ -488,11 +488,15 @@ def prepare_stock_block(data, ist_now, offset=0):
       f"N{r6}:O{r6}",
       f"R{r6}:U{r6}",
   ]
+    prev_close = final_spot - net_change
+  pct_change = (net_change / prev_close * 100) if prev_close > 0 else 0.0
+  chg_pct_str = f"{net_change:+.2f} ({pct_change:+.2f}%)"
+
   updates = [
       {"range": f"A{r1}", "values": [[stock_name]]},
       {"range": f"A{r2}", "values": [[f"{expiry_date} | Lot: {lot_size}"]]},
       {"range": f"A{r3}", "values": [[round(float(final_spot), 2)]]},
-      {"range": f"A{r4}", "values": [[round(float(net_change), 2)]]},
+      {"range": f"A{r4}", "values": [[chg_pct_str]]},
       {
           "range": f"A{r5}",
           "values": [[f"Avg:{avg_range:.2f} | {today_rng_val:.2f}"]],
@@ -604,9 +608,10 @@ def prepare_stock_block(data, ist_now, offset=0):
           },
       },
       {
-          "range": f"A{r5}",
+               {
+          "range": f"A{r4}",
           "format": {
-              "backgroundColor": range_bg,
+              "backgroundColor": green_bg if net_change >= 0 else red_bg,
               "textFormat": {"bold": True, "fontSize": 9},
               "horizontalAlignment": "CENTER",
           },
