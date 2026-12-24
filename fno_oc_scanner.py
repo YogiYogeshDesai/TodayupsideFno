@@ -265,6 +265,188 @@ def fetch_stock_data(stock_name, inst_key, lot_size, headers, ist_now, prev_stor
         oc_filtered = oc_sorted[:11]
 
     today_str = ist_now.strftime("%Y-%m-%d")
+    yest_to = (ist_now - dt.timedelta(days=1)).strftime("%Y-%m-%d")
+    yest_from = (ist_now - dt.timedelta(days=10)).strftime("%Y-%m-%d")
+
+    def get_opt_prev_day(opt_key):
+        if not opt_key:
+            return 0.0, 0.0, 0.0, 0.0
+        try:
+            u = f"{URL_CANDLE}/{opt_key}/day/{yest_to}/{yest_from}"
+            cr = requests.get(u, headers=headers, timeout=10)
+            if cr.status_code == 200:
+                candles = cr.json().get("data", {}).get("candles", []) or []
+                if candles:
+                    c0 = candles[0]
+                    return float(c0[5] or 0), float(c0[2] or 0), float(c0[3] or 0), float(c0[4] or 0)
+        except Exception:
+            pass
+        return 0.0, 0.0, 0.0, 0.0
+    rows = []
+    for item in oc_filtered:
+        strike = float(item.get('strike_price', 0))
+        call_obj = item.get('call_options', {}) or {}
+        put_obj = item.get('put_options', {}) or {}
+        c_inst_key = call_obj.get('instrument_key', '')
+        p_inst_key = put_obj.get('instrument_key', '')
+
+        cm = call_obj.get('market_data', {}) or {}
+        cg = call_obj.get('option_greeks', {}) or {}
+        pm = put_obj.get('market_data', {}) or {}
+        pg = put_obj.get('option_greeks', {}) or {}
+
+        c_vol = float(cm.get('volume', 0) or 0)
+        c_oi = int(cm.get('oi', 0) or 0)
+        c_prev_oi = int(cm.get('prev_oi', 0) or 0)
+        c_oi_chg = c_oi - c_prev_oi
+        c_ltp = float(cm.get('ltp', 0) or 0)
+        c_api_close = float(cm.get('close_price', 0) or 0)
+
+        p_vol = float(pm.get('volume', 0) or 0)
+        p_oi = int(pm.get('oi', 0) or 0)
+        p_prev_oi = int(pm.get('prev_oi', 0) or 0)
+        p_oi_chg = p_oi - p_prev_oi
+        p_ltp = float(pm.get('ltp', 0) or 0)
+        p_api_close = float(pm.get('close_price', 0) or 0)
+
+        key = f"{stock_name}-{expiry_date}_{strike}"
+        rec = prev_store.get(key)
+
+        if not rec:
+            rec = {
+                "date": today_str,
+                "c_prev_vol": 0, "c_prev_high": 0, "c_prev_low": 0, "c_prev_close": c_api_close,
+                "p_prev_vol": 0, "p_prev_high": 0, "p_prev_low": 0, "p_prev_close": p_api_close,
+                "c_today_vol": c_vol, "c_today_high": c_ltp, "c_today_low": c_ltp, "c_today_last": c_ltp,
+                "p_today_vol": p_vol, "p_today_high": p_ltp, "p_today_low": p_ltp, "p_today_last": p_ltp,
+            }
+        else:
+            if rec["date"] != today_str:
+                rec["c_prev_vol"] = rec["c_today_vol"]
+                rec["c_prev_high"] = rec["c_today_high"]
+                rec["c_prev_low"] = rec["c_today_low"]
+                rec["c_prev_close"] = c_api_close if c_api_close > 0 else rec["c_today_last"]
+                rec["p_prev_vol"] = rec["p_today_vol"]
+                rec["p_prev_high"] = rec["p_today_high"]
+                rec["p_prev_low"] = rec["p_today_low"]
+                rec["p_prev_close"] = p_api_close if p_api_close > 0 else rec["p_today_last"]
+                rec["date"] = today_str
+                rec["c_today_vol"], rec["c_today_high"], rec["c_today_low"], rec["c_today_last"] = c_vol, c_ltp, c_ltp, c_ltp
+                rec["p_today_vol"], rec["p_today_high"], rec["p_today_low"], rec["p_today_last"] = p_vol, p_ltp, p_ltp, p_ltp
+            else:
+                rec["c_today_vol"] = max(rec["c_today_vol"], c_vol)
+                if c_ltp > 0:
+                    rec["c_today_high"] = max(rec["c_today_high"], c_ltp)
+                    rec["c_today_low"] = c_ltp if rec["c_today_low"] == 0 else min(rec["c_today_low"], c_ltp)
+                rec["c_today_last"] = c_ltp
+                if c_api_close > 0 and rec["c_prev_close"] == 0:
+                    rec["c_prev_close"] = c_api_close
+
+                rec["p_today_vol"] = max(rec["p_today_vol"], p_vol)
+                if p_ltp > 0:
+                    rec["p_today_high"] = max(rec["p_today_high"], p_ltp)
+                    rec["p_today_low"] = p_ltp if rec["p_today_low"] == 0 else min(rec["p_today_low"], p_ltp)
+                rec["p_today_last"] = p_ltp
+                if p_api_close > 0 and rec["p_prev_close"] == 0:
+                    rec["p_prev_close"] = p_api_close
+
+        # જો બેકઅપમાં ગઈકાલનો High/Low/Vol 0 હોય, તો Upstox Historical Candle માંથી લાવો
+        if rec["c_prev_high"] == 0 and c_inst_key:
+            cv, ch, cl, cc = get_opt_prev_day(c_inst_key)
+            if ch > 0:
+                rec["c_prev_vol"], rec["c_prev_high"], rec["c_prev_low"] = cv, ch, cl
+                if rec["c_prev_close"] == 0:
+                    rec["c_prev_close"] = cc
+
+        if rec["p_prev_high"] == 0 and p_inst_key:
+            pv, ph, pl, pc = get_opt_prev_day(p_inst_key)
+            if ph > 0:
+                rec["p_prev_vol"], rec["p_prev_high"], rec["p_prev_low"] = pv, ph, pl
+                if rec["p_prev_close"] == 0:
+                    rec["p_prev_close"] = pc
+
+        prev_store[key] = rec
+
+        rows.append([
+            c_vol, rec["c_prev_vol"], rec["c_prev_close"], rec["c_prev_low"],
+            rec["c_prev_high"], cg.get('delta', 0), c_oi_chg, c_prev_oi, c_oi, c_ltp,
+            strike,
+            p_ltp, p_oi, p_prev_oi, p_oi_chg, pg.get('delta', 0), rec["p_prev_high"],
+            rec["p_prev_low"], rec["p_prev_close"], rec["p_prev_vol"], p_vol
+        ])
+
+    df = pd.DataFrame(rows, columns=COLUMNS).fillna(0).sort_values('STRIKE').reset_index(drop=True)
+    if df.empty:
+        return None
+
+    hl_lines, avg_range = get_historical_hl_lines(headers, inst_key, ist_now, final_spot)
+
+    df['STRIKE'] = pd.to_numeric(df['STRIKE'], errors='coerce')
+    atm_pos = int((df['STRIKE'] - float(final_spot)).abs().idxmin()) if final_spot > 0 else len(df) // 2
+    s_start = max(0, atm_pos - 2)
+    s_end = min(len(df), atm_pos + 3)
+    near_df = df.iloc[s_start:s_end]
+
+    near_call_oi = int(near_df['C_OI'].sum())
+    near_put_oi = int(near_df['P_OI'].sum())
+    is_bullish = near_put_oi > near_call_oi
+    pcr_val = round(near_put_oi / near_call_oi, 2) if near_call_oi > 0 else 0.0
+
+    return {
+        "stock_name": stock_name, "expiry_date": expiry_date, "lot_size": lot_size,
+        "final_spot": final_spot, "net_change": net_change, "day_high": day_high,
+        "day_low": day_low, "avg_range": avg_range, "df": df, "hl_lines": hl_lines,
+        "atm_pos": atm_pos, "s_start": s_start, "s_end": s_end,
+        "near_call_oi": near_call_oi, "near_put_oi": near_put_oi,
+        "is_bullish": is_bullish, "pcr_val": pcr_val
+    }
+
+    spot, net_change, day_high, day_low = 0.0, 0.0, 0.0, 0.0
+    try:
+        q_resp = requests.get(URL_QUOTE, params={"instrument_key": inst_key}, headers=headers, timeout=15)
+        if q_resp.status_code == 200:
+            q_data = q_resp.json().get("data", {}) or {}
+            for _, item in q_data.items():
+                spot = float(item.get("last_price", 0) or 0)
+                ohlc = item.get("ohlc", {}) or {}
+                prev = float(ohlc.get("close", 0) or item.get("close_price", 0) or 0)
+                day_high = float(ohlc.get("high", 0) or 0)
+                day_low = float(ohlc.get("low", 0) or 0)
+                net_change = float(item.get("net_change", 0) or 0)
+                if net_change == 0 and spot > 0 and prev > 0:
+                    net_change = spot - prev
+                break
+    except Exception as e:
+        print(f"Quote error ({stock_name}): {e}")
+
+    try:
+        resp = requests.get(URL_CHAIN, params={"instrument_key": inst_key, "expiry_date": expiry_date}, headers=headers, timeout=30)
+    except Exception as e:
+        print(f"⚠️ Timeout for {stock_name}: {e}")
+        return None
+    if resp.status_code != 200:
+        print(f"❌ HTTP {resp.status_code} for {stock_name}")
+        return None
+
+    oc = resp.json().get("data", []) or []
+    if not oc:
+        return None
+
+    oc_spot = 0
+    for item in oc:
+        if item.get('underlying_spot_price', 0):
+            oc_spot = float(item.get('underlying_spot_price', 0))
+            break
+    final_spot = spot if spot > 0 else oc_spot
+
+    oc_sorted = sorted(oc, key=lambda x: float(x.get('strike_price', 0)))
+    if final_spot > 0 and oc_sorted:
+        atm_idx = min(range(len(oc_sorted)), key=lambda i: abs(float(oc_sorted[i].get('strike_price', 0)) - final_spot))
+        oc_filtered = oc_sorted[max(0, atm_idx - 5):min(len(oc_sorted), atm_idx + 6)]
+    else:
+        oc_filtered = oc_sorted[:11]
+
+    today_str = ist_now.strftime("%Y-%m-%d")
     rows = []
     for item in oc_filtered:
         strike = float(item.get('strike_price', 0))
