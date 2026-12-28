@@ -555,7 +555,7 @@ def prepare_stock_block(data, ist_now, offset=0):
         {"range": f"M{r4}", "format": {"backgroundColor": red_bg, "textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}},
         {"range": f"N{r4}:P{r4}", "format": {"backgroundColor": banner_bg, "textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}},
         {"range": f"Q{r4}:R{r4}", "format": {"textFormat": {"bold": True}, "horizontalAlignment": "RIGHT"}},
-        {"range": f"S{r4}", "format": {"backgroundColor": green_bg, "textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}}
+        {"range": f"S{r4}", "format": {"backgroundColor": green_bg, "textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}},
         {"range": f"L{r5}:L{r6}", "format": {"textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}},
         {"range": f"M{r5}:N{r5}", "format": {"textFormat": {"bold": True}, "horizontalAlignment": "RIGHT"}},
         {"range": f"O{r5}", "format": {"backgroundColor": red_bg if today_call_chg >= 0 else green_bg, "textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}},
