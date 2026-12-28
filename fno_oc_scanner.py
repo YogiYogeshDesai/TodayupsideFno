@@ -697,12 +697,41 @@ def run_fno():
 
         sorted_headers = fixed_headers + [x[1] for x in other_sectors]
         sorted_values = fixed_values + [x[2] for x in other_sectors]
-        final_sector_vals = [sorted_headers, sorted_values]
 
-        all_updates.append({"range": "A1:O2", "values": final_sector_vals})
-        all_formats.append({"range": "A1:O1", "format": {"backgroundColor": {"red": 0.90, "green": 0.93, "blue": 0.98}, "textFormat": {"bold": True, "fontSize": 10}, "horizontalAlignment": "CENTER"}})
-        all_formats.append({"range": "A2:O2", "format": {"backgroundColor": {"red": 0.96, "green": 0.97, "blue": 0.99}, "textFormat": {"bold": True, "fontSize": 10}, "horizontalAlignment": "CENTER", "wrapStrategy": "WRAP"}})
-        for col_idx, val in enumerate(sorted_values):
+        # પહેલા 5 સેક્ટર (NIFTY થી 5th સુધી) 2-2 કોલમ (A:B, C:D, E:F, G:H, I:J) માં મર્જ કરો
+        sec_merges = [
+            "A1:B1", "A2:B2",
+            "C1:D1", "C2:D2",
+            "E1:F1", "E2:F2",
+            "G1:H1", "G2:H2",
+            "I1:J1", "I2:J2",
+        ]
+        all_merges.extend(sec_merges)
+
+        # Row 1 અને Row 2 ની વેલ્યુઝ 20 કોલમ (A થી T) માં ગોઠવો
+        row1_20 = [
+            sorted_headers[0], "",
+            sorted_headers[1], "",
+            sorted_headers[2], "",
+            sorted_headers[3], "",
+            sorted_headers[4], "",
+        ] + sorted_headers[5:15]
+
+        row2_20 = [
+            sorted_values[0], "",
+            sorted_values[1], "",
+            sorted_values[2], "",
+            sorted_values[3], "",
+            sorted_values[4], "",
+        ] + sorted_values[5:15]
+
+        all_updates.append({"range": "A1:T2", "values": [row1_20, row2_20]})
+        all_formats.append({"range": "A1:T1", "format": {"backgroundColor": {"red": 0.90, "green": 0.93, "blue": 0.98}, "textFormat": {"bold": True, "fontSize": 10}, "horizontalAlignment": "CENTER", "wrapStrategy": "WRAP"}})
+        all_formats.append({"range": "A2:T2", "format": {"backgroundColor": {"red": 0.96, "green": 0.97, "blue": 0.99}, "textFormat": {"bold": True, "fontSize": 10}, "horizontalAlignment": "CENTER", "wrapStrategy": "WRAP"}})
+
+        for col_idx, val in enumerate(row2_20):
+            if not str(val).strip():
+                continue
             col_letter = chr(65 + col_idx)
             is_neg = "(-" in str(val)
             txt_color = {"red": 0.75, "green": 0.0, "blue": 0.0} if is_neg else {"red": 0.0, "green": 0.50, "blue": 0.0}
