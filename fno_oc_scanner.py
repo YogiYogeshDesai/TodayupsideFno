@@ -726,8 +726,17 @@ def run_fno():
         ] + sorted_values[5:15]
 
         all_updates.append({"range": "A1:T2", "values": [row1_20, row2_20]})
-        all_formats.append({"range": "A1:T1", "format": {"backgroundColor": {"red": 0.90, "green": 0.93, "blue": 0.98}, "textFormat": {"bold": True, "fontSize": 10}, "horizontalAlignment": "CENTER", "wrapStrategy": "WRAP"}})
-        all_formats.append({"range": "A2:T2", "format": {"backgroundColor": {"red": 0.96, "green": 0.97, "blue": 0.99}, "textFormat": {"bold": True, "fontSize": 10}, "horizontalAlignment": "CENTER", "wrapStrategy": "WRAP"}})
+        all_formats.append({"range": "A1:T1", "format": {"backgroundColor": {"red": 0.90, "green": 0.93, "blue": 0.98}, "textFormat": {"bold": True, "fontSize": 8}, "horizontalAlignment": "CENTER", "wrapStrategy": "WRAP"}})
+        all_formats.append({"range": "A2:T2", "format": {"backgroundColor": {"red": 0.96, "green": 0.97, "blue": 0.99}, "textFormat": {"bold": True, "fontSize": 8}, "horizontalAlignment": "CENTER", "wrapStrategy": "WRAP"}})
+
+        for col_idx, val in enumerate(row2_20):
+            if not str(val).strip():
+                continue
+            col_letter = chr(65 + col_idx)
+            is_neg = "(-" in str(val)
+            txt_color = {"red": 0.75, "green": 0.0, "blue": 0.0} if is_neg else {"red": 0.0, "green": 0.50, "blue": 0.0}
+            all_formats.append({"range": f"{col_letter}2", "format": {"textFormat": {"bold": True, "fontSize": 8, "foregroundColor": txt_color}}})
+
 
         for col_idx, val in enumerate(row2_20):
             if not str(val).strip():
