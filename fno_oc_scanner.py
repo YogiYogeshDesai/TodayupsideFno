@@ -698,7 +698,6 @@ def run_fno():
         sorted_headers = fixed_headers + [x[1] for x in other_sectors]
         sorted_values = fixed_values + [x[2] for x in other_sectors]
 
-        # પહેલા 5 સેક્ટર (NIFTY થી 5th સુધી) 2-2 કોલમ (A:B, C:D, E:F, G:H, I:J) માં મર્જ કરો
         sec_merges = [
             "A1:B1", "A2:B2",
             "C1:D1", "C2:D2",
@@ -708,7 +707,6 @@ def run_fno():
         ]
         all_merges.extend(sec_merges)
 
-        # Row 1 અને Row 2 ની વેલ્યુઝ 20 કોલમ (A થી T) માં ગોઠવો
         row1_20 = [
             sorted_headers[0], "",
             sorted_headers[1], "",
@@ -726,26 +724,31 @@ def run_fno():
         ] + sorted_values[5:15]
 
         all_updates.append({"range": "A1:T2", "values": [row1_20, row2_20]})
-        all_formats.append({"range": "A1:T1", "format": {"backgroundColor": {"red": 0.90, "green": 0.93, "blue": 0.98}, "textFormat": {"bold": True, "fontSize": 8}, "horizontalAlignment": "CENTER", "wrapStrategy": "WRAP"}})
-        all_formats.append({"range": "A2:T2", "format": {"backgroundColor": {"red": 0.96, "green": 0.97, "blue": 0.99}, "textFormat": {"bold": True, "fontSize": 8}, "horizontalAlignment": "CENTER", "wrapStrategy": "WRAP"}})
+        all_formats.append({"range": "A1:T1", "format": {"backgroundColor": {"red": 0.90, "green": 0.93, "blue": 0.98}, "textFormat": {"bold": True, "fontSize": 8}, "horizontalAlignment": "CENTER", "verticalAlignment": "MIDDLE", "wrapStrategy": "WRAP"}})
+        all_formats.append({"range": "A2:T2", "format": {"backgroundColor": {"red": 0.96, "green": 0.97, "blue": 0.99}, "textFormat": {"bold": True, "fontSize": 8}, "horizontalAlignment": "CENTER", "verticalAlignment": "MIDDLE", "wrapStrategy": "WRAP"}})
 
+        merged_map = {
+            0: "A2:B2",
+            2: "C2:D2",
+            4: "E2:F2",
+            6: "G2:H2",
+            8: "I2:J2",
+        }
         for col_idx, val in enumerate(row2_20):
             if not str(val).strip():
                 continue
-            col_letter = chr(65 + col_idx)
+            target_range = merged_map.get(col_idx, f"{chr(65 + col_idx)}2")
             is_neg = "(-" in str(val)
             txt_color = {"red": 0.75, "green": 0.0, "blue": 0.0} if is_neg else {"red": 0.0, "green": 0.50, "blue": 0.0}
-            all_formats.append({"range": f"{col_letter}2", "format": {"textFormat": {"bold": True, "fontSize": 8, "foregroundColor": txt_color}}})
-
-
-        for col_idx, val in enumerate(row2_20):
-            if not str(val).strip():
-                continue
-            col_letter = chr(65 + col_idx)
-            is_neg = "(-" in str(val)
-            txt_color = {"red": 0.75, "green": 0.0, "blue": 0.0} if is_neg else {"red": 0.0, "green": 0.50, "blue": 0.0}
-            all_formats.append({"range": f"{col_letter}2", "format": {"textFormat": {"bold": True, "fontSize": 10, "foregroundColor": txt_color}}})
-
+            all_formats.append({
+                "range": target_range,
+                "format": {
+                    "textFormat": {"bold": True, "fontSize": 8, "foregroundColor": txt_color},
+                    "horizontalAlignment": "CENTER",
+                    "verticalAlignment": "MIDDLE",
+                    "wrapStrategy": "WRAP",
+                },
+            })
     for idx, s_data in enumerate(all_stocks_data):
         u, f, m = prepare_stock_block(s_data, ist_now, offset=idx * 22 + 3)
         all_updates.extend(u)
