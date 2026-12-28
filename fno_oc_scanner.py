@@ -959,6 +959,34 @@ def run_fno():
     fno_sheet.batch_update(all_updates, value_input_option="USER_ENTERED")
   if all_formats:
     fno_sheet.batch_format(all_formats)
+
+  # કોલમની પહોળાઈ (Column Width) પરફેક્ટ સેટ કરો જેથી A અને B કોલમ ન કપાય
+  col_widths = [
+      (0, 1, 95),    # A કોલમ (LICHSGFIN, Expiry, Lot માટે પહોળી)
+      (1, 2, 310),   # B કોલમ (D1/W1/M1 લેવલ્સ પૂરા દેખાય તે માટે પહોળી)
+      (2, 10, 75),   # C થી J
+      (10, 11, 80),  # K (STRIKE)
+      (11, 15, 75),  # L થી O
+      (15, 18, 85),  # P, Q, R
+      (18, 21, 75),  # S, T, U
+  ]
+  width_reqs = [
+      {
+          "updateDimensionProperties": {
+              "range": {
+                  "sheetId": fno_sheet.id,
+                  "dimension": "COLUMNS",
+                  "startIndex": start_c,
+                  "endIndex": end_c,
+              },
+              "properties": {"pixelSize": px},
+              "fields": "pixelSize",
+          }
+      }
+      for start_c, end_c, px in col_widths
+  ]
+  fno_spreadsheet.batch_update({"requests": width_reqs})
+
   save_prev_store(prev_store)
   print("🎉 All FNO Stocks Option Chain & Sector Index updated successfully!")
 
