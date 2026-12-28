@@ -9,8 +9,8 @@ import pandas as pd
 import requests
 
 # ====== CONFIG ======
-TOKEN_SHEET_NAME = "Upstox_Option_Chain"
-TOKEN_TAB_NAME = "CurrentExp.Dec15"
+TOKEN_SHEET_ID = "1kIKvEm7YGPdYwSH4aW6ozulQM0D1KwSjO9DNDz40jQY"
+TOKEN_TAB_NAME = "Config"
 TOKEN_CELL = "B1"
 
 FNO_SHEET_ID = "18JQJ84cl8DusMQZwaG5-llaMg6nltl0dBsFpr91DqZo"
@@ -25,7 +25,7 @@ SOURCE_SHEET_ID = "1KPjTSFWFK8HMvQuEKgMecGvGHWAYUPyM4rudv7eradQ"
 creds_dict = json.loads(os.environ.get("GCP_CREDENTIALS"))
 client = gspread.service_account_from_dict(creds_dict)
 
-token_sheet = client.open(TOKEN_SHEET_NAME).worksheet(TOKEN_TAB_NAME)
+token_sheet = client.open_by_key(TOKEN_SHEET_ID).worksheet(TOKEN_TAB_NAME)
 fno_spreadsheet = client.open_by_key(FNO_SHEET_ID)
 
 def get_or_create_tab(tab_title, rows="800", cols="25"):
