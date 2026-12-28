@@ -769,32 +769,6 @@ def run_fno():
     if all_formats:
         fno_sheet.batch_format(all_formats)
 
-    col_widths = [
-        (0, 2, 65),
-        (2, 8, 82),
-        (8, 10, 65),
-        (10, 11, 70),
-        (11, 16, 65),
-        (16, 20, 75),
-        (20, 21, 65),
-    ]
-    width_reqs = [
-        {
-            "updateDimensionProperties": {
-                "range": {
-                    "sheetId": fno_sheet.id,
-                    "dimension": "COLUMNS",
-                    "startIndex": start_c,
-                    "endIndex": end_c,
-                },
-                "properties": {"pixelSize": px},
-                "fields": "pixelSize",
-            }
-        }
-        for start_c, end_c, px in col_widths
-    ]
-    fno_spreadsheet.batch_update({"requests": width_reqs})
-
     save_prev_store(prev_store)
 
     upside_ws = fno_spreadsheet.worksheet(UPSIDE_TAB_NAME)
