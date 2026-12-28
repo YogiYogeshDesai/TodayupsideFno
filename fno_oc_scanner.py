@@ -24,7 +24,7 @@ SOURCE_SHEET_ID = "1KPjTSFWFK8HMvQuEKgMecGvGHWAYUPyM4rudv7eradQ"
 creds_dict = json.loads(os.environ.get("GCP_CREDENTIALS"))
 client = gspread.service_account_from_dict(creds_dict)
 
-token_sheet = client.open(TOKEN_SHEET_NAME).worksheet(TOKEN_TAB_NAME)
+token_sheet = client.open_by_key(TOKEN_SHEET_ID).worksheet(TOKEN_TAB_NAME)
 fno_spreadsheet = client.open_by_key(FNO_SHEET_ID)
 
 def get_or_create_tab(tab_title, rows="800", cols="25"):
