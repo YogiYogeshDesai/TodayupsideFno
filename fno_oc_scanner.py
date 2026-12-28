@@ -11,7 +11,7 @@ import requests
 # ====== CONFIG ======
 TOKEN_SHEET_ID = "1kIKvEm7YGPdYwSH4aW6ozulQM0D1KwSjO9DNDz40jQY"
 TOKEN_TAB_NAME = "Config"
-TOKEN_CELL = "B1"
+TOKEN_CELL = "A1"
 
 FNO_SHEET_ID = "18JQJ84cl8DusMQZwaG5-llaMg6nltl0dBsFpr91DqZo"
 UPSIDE_TAB_NAME = "FNO_Upside"
@@ -50,6 +50,7 @@ PREV_HEADERS = [
     "c_today_vol", "c_today_high", "c_today_low", "c_today_last",
     "p_today_vol", "p_today_high", "p_today_low", "p_today_last",
 ]
+
 def get_upstox_instruments_map():
     url = "https:" + "//assets." + "upstox." + "com/market-quote/instruments/exchange/NSE.json.gz"
     resp = requests.get(url, timeout=30)
@@ -172,18 +173,16 @@ def get_historical_hl_lines(headers, inst_key, ist_now, spot=0.0):
             return f"🟢 {v:.2f}"
         return f"{v:.2f}"
 
-    lines = []
+    d_lines, w_lines, m_lines = [], [], []
     for i in range(5):
         dh, dl = (d_c[i][2], d_c[i][3]) if i < len(d_c) else (0.0, 0.0)
         wh, wl = (w_c[i][2], w_c[i][3]) if i < len(w_c) else (0.0, 0.0)
         mh, ml = (m_c[i][2], m_c[i][3]) if i < len(m_c) else (0.0, 0.0)
-        line = (
-            f"D{i+1} H: {fmt_val(dh)} | L: {fmt_val(dl)} / "
-            f"W{i+1} H: {fmt_val(wh)} | L: {fmt_val(wl)} / "
-            f"M{i+1} H: {fmt_val(mh)} | L: {fmt_val(ml)}"
-        )
-        lines.append(line)
-    return lines, avg_range
+        d_lines.append(f"D{i+1} H: {fmt_val(dh)} | L: {fmt_val(dl)}")
+        w_lines.append(f"W{i+1} H: {fmt_val(wh)} | L: {fmt_val(wl)}")
+        m_lines.append(f"M{i+1} H: {fmt_val(mh)} | L: {fmt_val(ml)}")
+
+    return (d_lines, w_lines, m_lines), avg_range
 
 def calculate_max_pain(df):
     if df.empty:
@@ -351,7 +350,6 @@ def fetch_stock_data(stock_name, inst_key, lot_size, headers, ist_now, prev_stor
                 if p_api_close > 0 and rec["p_prev_close"] == 0:
                     rec["p_prev_close"] = p_api_close
 
-        # જો બેકઅપમાં ગઈકાલનો High/Low/Vol 0 હોય, તો Upstox Historical Candle માંથી લાવો
         if rec["c_prev_high"] == 0 and c_inst_key:
             cv, ch, cl, cc = get_opt_prev_day(c_inst_key)
             if ch > 0:
@@ -401,151 +399,6 @@ def fetch_stock_data(stock_name, inst_key, lot_size, headers, ist_now, prev_stor
         "near_call_oi": near_call_oi, "near_put_oi": near_put_oi,
         "is_bullish": is_bullish, "pcr_val": pcr_val
     }
-
-    spot, net_change, day_high, day_low = 0.0, 0.0, 0.0, 0.0
-    try:
-        q_resp = requests.get(URL_QUOTE, params={"instrument_key": inst_key}, headers=headers, timeout=15)
-        if q_resp.status_code == 200:
-            q_data = q_resp.json().get("data", {}) or {}
-            for _, item in q_data.items():
-                spot = float(item.get("last_price", 0) or 0)
-                ohlc = item.get("ohlc", {}) or {}
-                prev = float(ohlc.get("close", 0) or item.get("close_price", 0) or 0)
-                day_high = float(ohlc.get("high", 0) or 0)
-                day_low = float(ohlc.get("low", 0) or 0)
-                net_change = float(item.get("net_change", 0) or 0)
-                if net_change == 0 and spot > 0 and prev > 0:
-                    net_change = spot - prev
-                break
-    except Exception as e:
-        print(f"Quote error ({stock_name}): {e}")
-
-    try:
-        resp = requests.get(URL_CHAIN, params={"instrument_key": inst_key, "expiry_date": expiry_date}, headers=headers, timeout=30)
-    except Exception as e:
-        print(f"⚠️ Timeout for {stock_name}: {e}")
-        return None
-    if resp.status_code != 200:
-        print(f"❌ HTTP {resp.status_code} for {stock_name}")
-        return None
-
-    oc = resp.json().get("data", []) or []
-    if not oc:
-        return None
-
-    oc_spot = 0
-    for item in oc:
-        if item.get('underlying_spot_price', 0):
-            oc_spot = float(item.get('underlying_spot_price', 0))
-            break
-    final_spot = spot if spot > 0 else oc_spot
-
-    oc_sorted = sorted(oc, key=lambda x: float(x.get('strike_price', 0)))
-    if final_spot > 0 and oc_sorted:
-        atm_idx = min(range(len(oc_sorted)), key=lambda i: abs(float(oc_sorted[i].get('strike_price', 0)) - final_spot))
-        oc_filtered = oc_sorted[max(0, atm_idx - 5):min(len(oc_sorted), atm_idx + 6)]
-    else:
-        oc_filtered = oc_sorted[:11]
-
-    today_str = ist_now.strftime("%Y-%m-%d")
-    rows = []
-    for item in oc_filtered:
-        strike = float(item.get('strike_price', 0))
-        cm = item.get('call_options', {}).get('market_data', {}) or {}
-        cg = item.get('call_options', {}).get('option_greeks', {}) or {}
-        pm = item.get('put_options', {}).get('market_data', {}) or {}
-        pg = item.get('put_options', {}).get('option_greeks', {}) or {}
-
-        c_vol = float(cm.get('volume', 0) or 0)
-        c_oi = int(cm.get('oi', 0) or 0)
-        c_prev_oi = int(cm.get('prev_oi', 0) or 0)
-        c_oi_chg = c_oi - c_prev_oi
-        c_ltp = float(cm.get('ltp', 0) or 0)
-        c_api_close = float(cm.get('close_price', 0) or 0)
-
-        p_vol = float(pm.get('volume', 0) or 0)
-        p_oi = int(pm.get('oi', 0) or 0)
-        p_prev_oi = int(pm.get('prev_oi', 0) or 0)
-        p_oi_chg = p_oi - p_prev_oi
-        p_ltp = float(pm.get('ltp', 0) or 0)
-        p_api_close = float(pm.get('close_price', 0) or 0)
-
-        key = f"{stock_name}-{expiry_date}_{strike}"
-        rec = prev_store.get(key)
-
-        if not rec:
-            rec = {
-                "date": today_str,
-                "c_prev_vol": 0, "c_prev_high": 0, "c_prev_low": 0, "c_prev_close": c_api_close,
-                "p_prev_vol": 0, "p_prev_high": 0, "p_prev_low": 0, "p_prev_close": p_api_close,
-                "c_today_vol": c_vol, "c_today_high": c_ltp, "c_today_low": c_ltp, "c_today_last": c_ltp,
-                "p_today_vol": p_vol, "p_today_high": p_ltp, "p_today_low": p_ltp, "p_today_last": p_ltp,
-            }
-        else:
-            if rec["date"] != today_str:
-                rec["c_prev_vol"] = rec["c_today_vol"]
-                rec["c_prev_high"] = rec["c_today_high"]
-                rec["c_prev_low"] = rec["c_today_low"]
-                rec["c_prev_close"] = c_api_close if c_api_close > 0 else rec["c_today_last"]
-                rec["p_prev_vol"] = rec["p_today_vol"]
-                rec["p_prev_high"] = rec["p_today_high"]
-                rec["p_prev_low"] = rec["p_today_low"]
-                rec["p_prev_close"] = p_api_close if p_api_close > 0 else rec["p_today_last"]
-                rec["date"] = today_str
-                rec["c_today_vol"], rec["c_today_high"], rec["c_today_low"], rec["c_today_last"] = c_vol, c_ltp, c_ltp, c_ltp
-                rec["p_today_vol"], rec["p_today_high"], rec["p_today_low"], rec["p_today_last"] = p_vol, p_ltp, p_ltp, p_ltp
-            else:
-                rec["c_today_vol"] = max(rec["c_today_vol"], c_vol)
-                if c_ltp > 0:
-                    rec["c_today_high"] = max(rec["c_today_high"], c_ltp)
-                    rec["c_today_low"] = c_ltp if rec["c_today_low"] == 0 else min(rec["c_today_low"], c_ltp)
-                rec["c_today_last"] = c_ltp
-                if c_api_close > 0 and rec["c_prev_close"] == 0:
-                    rec["c_prev_close"] = c_api_close
-
-                rec["p_today_vol"] = max(rec["p_today_vol"], p_vol)
-                if p_ltp > 0:
-                    rec["p_today_high"] = max(rec["p_today_high"], p_ltp)
-                    rec["p_today_low"] = p_ltp if rec["p_today_low"] == 0 else min(rec["p_today_low"], p_ltp)
-                rec["p_today_last"] = p_ltp
-                if p_api_close > 0 and rec["p_prev_close"] == 0:
-                    rec["p_prev_close"] = p_api_close
-
-        prev_store[key] = rec
-
-        rows.append([
-            c_vol, rec["c_prev_vol"], rec["c_prev_close"], rec["c_prev_low"],
-            rec["c_prev_high"], cg.get('delta', 0), c_oi_chg, c_prev_oi, c_oi, c_ltp,
-            strike,
-            p_ltp, p_oi, p_prev_oi, p_oi_chg, pg.get('delta', 0), rec["p_prev_high"],
-            rec["p_prev_low"], rec["p_prev_close"], rec["p_prev_vol"], p_vol
-        ])
-
-    df = pd.DataFrame(rows, columns=COLUMNS).fillna(0).sort_values('STRIKE').reset_index(drop=True)
-    if df.empty:
-        return None
-
-    hl_lines, avg_range = get_historical_hl_lines(headers, inst_key, ist_now, final_spot)
-
-    df['STRIKE'] = pd.to_numeric(df['STRIKE'], errors='coerce')
-    atm_pos = int((df['STRIKE'] - float(final_spot)).abs().idxmin()) if final_spot > 0 else len(df) // 2
-    s_start = max(0, atm_pos - 2)
-    s_end = min(len(df), atm_pos + 3)
-    near_df = df.iloc[s_start:s_end]
-
-    near_call_oi = int(near_df['C_OI'].sum())
-    near_put_oi = int(near_df['P_OI'].sum())
-    is_bullish = near_put_oi > near_call_oi
-    pcr_val = round(near_put_oi / near_call_oi, 2) if near_call_oi > 0 else 0.0
-
-    return {
-        "stock_name": stock_name, "expiry_date": expiry_date, "lot_size": lot_size,
-        "final_spot": final_spot, "net_change": net_change, "day_high": day_high,
-        "day_low": day_low, "avg_range": avg_range, "df": df, "hl_lines": hl_lines,
-        "atm_pos": atm_pos, "s_start": s_start, "s_end": s_end,
-        "near_call_oi": near_call_oi, "near_put_oi": near_put_oi,
-        "is_bullish": is_bullish, "pcr_val": pcr_val
-    }
 def prepare_stock_block(data, ist_now, offset=0):
     stock_name = data["stock_name"]
     expiry_date = data["expiry_date"]
@@ -556,7 +409,7 @@ def prepare_stock_block(data, ist_now, offset=0):
     day_low = data["day_low"]
     avg_range = data["avg_range"]
     df = data["df"]
-    hl_lines = data["hl_lines"]
+    d_lines, w_lines, m_lines = data["hl_lines"]
     atm_pos = data["atm_pos"]
     s_start = data["s_start"]
     s_end = data["s_end"]
@@ -592,6 +445,7 @@ def prepare_stock_block(data, ist_now, offset=0):
     mp_bg = {"red": 1.0, "green": 0.88, "blue": 0.65}
     range_bg = {"red": 0.88, "green": 0.94, "blue": 1.0}
     hl_box_bg = {"red": 0.96, "green": 0.97, "blue": 0.99}
+    hl_hdr_bg = {"red": 0.88, "green": 0.91, "blue": 0.96}
     banner_bg = green_bg if is_bullish else red_bg
     today_bg = green_bg if is_today_bullish else red_bg
 
@@ -621,37 +475,60 @@ def prepare_stock_block(data, ist_now, offset=0):
         alert_bg = {"red": 0.94, "green": 0.94, "blue": 0.94}
 
     merges = [
-        f"J{r5}:L{r5}", f"O{r7}:R{r7}", f"N{r4}:O{r4}",
-        f"P{r1}:Q{r1}", f"R{r1}:S{r1}", f"N{r6}:O{r6}", f"R{r6}:U{r6}",
+        f"A{r1}:B{r1}", f"A{r2}:B{r2}", f"A{r3}:B{r3}", f"A{r4}:B{r4}", f"A{r5}:B{r5}",
+        f"C{r1}:D{r1}", f"E{r1}:F{r1}", f"G{r1}:H{r1}",
+        f"C{r2}:D{r2}", f"C{r3}:D{r3}", f"C{r4}:D{r4}", f"C{r5}:D{r5}", f"C{r6}:D{r6}",
+        f"E{r2}:F{r2}", f"E{r3}:F{r3}", f"E{r4}:F{r4}", f"E{r5}:F{r5}", f"E{r6}:F{r6}",
+        f"G{r2}:H{r2}", f"G{r3}:H{r3}", f"G{r4}:H{r4}", f"G{r5}:H{r5}", f"G{r6}:H{r6}",
+        f"J{r1}:K{r1}", f"L{r1}:M{r1}",
+        f"I{r2}:J{r2}", f"I{r3}:J{r3}", f"K{r3}:N{r3}",
+        f"I{r4}:J{r4}", f"L{r4}:N{r4}", f"O{r4}:P{r4}",
+        f"K{r5}:L{r5}", f"O{r5}:P{r5}",
+        f"M{r6}:N{r6}", f"Q{r6}:T{r6}",
+        f"O{r7}:R{r7}",
     ]
+
     updates = [
         {"range": f"A{r1}", "values": [[stock_name]]},
         {"range": f"A{r2}", "values": [[f"{expiry_date} | Lot: {lot_size}"]]},
         {"range": f"A{r3}", "values": [[round(float(final_spot), 2)]]},
         {"range": f"A{r4}", "values": [[chg_pct_str]]},
         {"range": f"A{r5}", "values": [[f"Avg:{avg_range:.2f} | {today_rng_val:.2f}"]]},
-        {"range": f"B{r1}", "values": [[hl_lines[0]]]},
-        {"range": f"B{r2}", "values": [[hl_lines[1]]]},
-        {"range": f"B{r3}", "values": [[hl_lines[2]]]},
-        {"range": f"B{r4}", "values": [[hl_lines[3]]]},
-        {"range": f"B{r5}", "values": [[hl_lines[4]]]},
-        {"range": f"P{r1}", "values": [["Last Update:"]]},
-        {"range": f"R{r1}", "values": [[now_str]]},
-        {"range": f"M{r3}", "values": [["Max Pain:"]]},
-        {"range": f"N{r3}", "values": [[max_pain_val]]},
-        {"range": f"M{r4}", "values": [["Day Range:"]]},
-        {"range": f"N{r4}", "values": [[range_str]]},
-        {"range": f"G{r5}", "values": [["Call Writing:"]]},
-        {"range": f"I{r5}", "values": [[f"=SUM(I{sum_r1}:I{sum_r2})"]]},
-        {"range": f"J{r5}", "values": [[f"SUP: {sup_disp} | RES: {res_disp}"]]},
-        {"range": f"M{r5}", "values": [[f"=SUM(M{sum_r1}:M{sum_r2})"]]},
-        {"range": f"N{r5}", "values": [["Put Writing:"]]},
-        {"range": f"K{r6}", "values": [["PCR"]]},
-        {"range": f"M{r6}", "values": [[f"=IFERROR(ROUND(M{r5}/I{r5}, 2), 0)"]]},
-        {"range": f"N{r6}", "values": [["Today OI Chg:"]]},
-        {"range": f"P{r6}", "values": [[f"{today_call_chg:+}"]]},
-        {"range": f"Q{r6}", "values": [[f"{today_put_chg:+}"]]},
-        {"range": f"R{r6}", "values": [[today_trend_text]]},
+        {"range": f"C{r1}", "values": [["DAILY LEVELS (D1-D5)"]]},
+        {"range": f"E{r1}", "values": [["WEEKLY LEVELS (W1-W5)"]]},
+        {"range": f"G{r1}", "values": [["MONTHLY LEVELS (M1-M5)"]]},
+        {"range": f"C{r2}", "values": [[d_lines[0]]]},
+        {"range": f"C{r3}", "values": [[d_lines[1]]]},
+        {"range": f"C{r4}", "values": [[d_lines[2]]]},
+        {"range": f"C{r5}", "values": [[d_lines[3]]]},
+        {"range": f"C{r6}", "values": [[d_lines[4]]]},
+        {"range": f"E{r2}", "values": [[w_lines[0]]]},
+        {"range": f"E{r3}", "values": [[w_lines[1]]]},
+        {"range": f"E{r4}", "values": [[w_lines[2]]]},
+        {"range": f"E{r5}", "values": [[w_lines[3]]]},
+        {"range": f"E{r6}", "values": [[w_lines[4]]]},
+        {"range": f"G{r2}", "values": [[m_lines[0]]]},
+        {"range": f"G{r3}", "values": [[m_lines[1]]]},
+        {"range": f"G{r4}", "values": [[m_lines[2]]]},
+        {"range": f"G{r5}", "values": [[m_lines[3]]]},
+        {"range": f"G{r6}", "values": [[m_lines[4]]]},
+        {"range": f"J{r1}", "values": [["Last Update:"]]},
+        {"range": f"L{r1}", "values": [[now_str]]},
+        {"range": f"I{r2}", "values": [["Max Pain:"]]},
+        {"range": f"K{r2}", "values": [[max_pain_val]]},
+        {"range": f"I{r3}", "values": [["Day Range:"]]},
+        {"range": f"K{r3}", "values": [[range_str]]},
+        {"range": f"I{r4}", "values": [["Call Writing:"]]},
+        {"range": f"K{r4}", "values": [[f"=SUM(I{sum_r1}:I{sum_r2})"]]},
+        {"range": f"L{r4}", "values": [[f"SUP: {sup_disp} | RES: {res_disp}"]]},
+        {"range": f"O{r4}", "values": [["Put Writing:"]]},
+        {"range": f"Q{r4}", "values": [[f"=SUM(M{sum_r1}:M{sum_r2})"]]},
+        {"range": f"I{r5}", "values": [["PCR"]]},
+        {"range": f"K{r5}", "values": [["Today OI Chg:"]]},
+        {"range": f"M{r5}", "values": [[f"{today_call_chg:+}"]]},
+        {"range": f"N{r5}", "values": [[f"{today_put_chg:+}"]]},
+        {"range": f"O{r5}", "values": [[today_trend_text]]},
+        {"range": f"I{r6}", "values": [[f"=IFERROR(ROUND(Q{r4}/K{r4}, 2), 0)"]]},
         {"range": f"A{r7}", "values": [[f"=SUM(A{r9}:A{last_row})"]]},
         {"range": f"I{r7}", "values": [[f"=SUM(I{r9}:I{last_row})"]]},
         {"range": f"K{r7}", "values": [["TOTAL OI"]]},
@@ -661,28 +538,31 @@ def prepare_stock_block(data, ist_now, offset=0):
         {"range": f"A{r8}", "values": [COLUMNS] + df.values.tolist()},
     ]
     formats = [
-        {"range": f"A{r1}", "format": {"backgroundColor": green_bg if is_bullish else {"red": 0.85, "green": 0.92, "blue": 1.0}, "textFormat": {"bold": True, "fontSize": 11}, "horizontalAlignment": "CENTER"}},
-        {"range": f"A{r2}", "format": {"backgroundColor": {"red": 1.0, "green": 0.96, "blue": 0.80}, "textFormat": {"bold": True, "fontSize": 9}, "horizontalAlignment": "CENTER"}},
-        {"range": f"B{r1}:B{r5}", "format": {"backgroundColor": hl_box_bg, "textFormat": {"fontSize": 9, "bold": False}, "horizontalAlignment": "LEFT"}},
-        {"range": f"P{r1}:Q{r1}", "format": {"textFormat": {"bold": True}, "horizontalAlignment": "RIGHT"}},
-        {"range": f"R{r1}:S{r1}", "format": {"textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}},
-        {"range": f"M{r3}:M{r4}", "format": {"textFormat": {"bold": True}, "horizontalAlignment": "RIGHT"}},
-        {"range": f"N{r3}", "format": {"backgroundColor": mp_bg, "textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}},
-        {"range": f"N{r4}:O{r4}", "format": {"backgroundColor": range_bg, "textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}},
-        {"range": f"A{r3}", "format": {"backgroundColor": red_bg, "textFormat": {"bold": True}, "horizontalAlignment": "CENTER", "numberFormat": {"type": "NUMBER", "pattern": "0.00"}}},
-        {"range": f"A{r4}", "format": {"backgroundColor": green_bg if net_change >= 0 else red_bg, "textFormat": {"bold": True, "fontSize": 9}, "horizontalAlignment": "CENTER"}},
-        {"range": f"A{r5}", "format": {"backgroundColor": range_bg, "textFormat": {"bold": True, "fontSize": 9}, "horizontalAlignment": "CENTER"}},
-        {"range": f"G{r5}:N{r5}", "format": {"textFormat": {"bold": True}}},
-        {"range": f"I{r5}", "format": {"backgroundColor": red_bg, "textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}},
-        {"range": f"M{r5}", "format": {"backgroundColor": green_bg, "textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}},
-        {"range": f"J{r5}:L{r5}", "format": {"backgroundColor": banner_bg, "textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}},
+        {"range": f"A{r1}:B{r1}", "format": {"backgroundColor": green_bg if is_bullish else {"red": 0.85, "green": 0.92, "blue": 1.0}, "textFormat": {"bold": True, "fontSize": 11}, "horizontalAlignment": "CENTER"}},
+        {"range": f"A{r2}:B{r2}", "format": {"backgroundColor": {"red": 1.0, "green": 0.96, "blue": 0.80}, "textFormat": {"bold": True, "fontSize": 9}, "horizontalAlignment": "CENTER"}},
+        {"range": f"A{r3}:B{r3}", "format": {"backgroundColor": red_bg, "textFormat": {"bold": True, "fontSize": 11}, "horizontalAlignment": "CENTER", "numberFormat": {"type": "NUMBER", "pattern": "0.00"}}},
+        {"range": f"A{r4}:B{r4}", "format": {"backgroundColor": green_bg if net_change >= 0 else red_bg, "textFormat": {"bold": True, "fontSize": 9}, "horizontalAlignment": "CENTER"}},
+        {"range": f"A{r5}:B{r5}", "format": {"backgroundColor": range_bg, "textFormat": {"bold": True, "fontSize": 9}, "horizontalAlignment": "CENTER"}},
+        {"range": f"C{r1}:H{r1}", "format": {"backgroundColor": hl_hdr_bg, "textFormat": {"bold": True, "fontSize": 9}, "horizontalAlignment": "CENTER"}},
+        {"range": f"C{r2}:H{r6}", "format": {"backgroundColor": hl_box_bg, "textFormat": {"fontSize": 9, "bold": False}, "horizontalAlignment": "CENTER"}},
+        {"range": f"J{r1}:K{r1}", "format": {"textFormat": {"bold": True}, "horizontalAlignment": "RIGHT"}},
+        {"range": f"L{r1}:M{r1}", "format": {"textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}},
+        {"range": f"I{r2}:J{r4}", "format": {"textFormat": {"bold": True}, "horizontalAlignment": "RIGHT"}},
+        {"range": f"K{r2}", "format": {"backgroundColor": mp_bg, "textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}},
+        {"range": f"K{r3}:N{r3}", "format": {"backgroundColor": range_bg, "textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}},
+        {"range": f"K{r4}", "format": {"backgroundColor": red_bg, "textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}},
+        {"range": f"L{r4}:N{r4}", "format": {"backgroundColor": banner_bg, "textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}},
+        {"range": f"O{r4}:P{r4}", "format": {"textFormat": {"bold": True}, "horizontalAlignment": "RIGHT"}},
+        {"range": f"Q{r4}", "format": {"backgroundColor": green_bg, "textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}},
+        {"range": f"I{r5}:I{r6}", "format": {"textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}},
+        {"range": f"K{r5}:L{r5}", "format": {"textFormat": {"bold": True}, "horizontalAlignment": "RIGHT"}},
+        {"range": f"M{r5}", "format": {"backgroundColor": red_bg if today_call_chg >= 0 else green_bg, "textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}},
+        {"range": f"N{r5}", "format": {"backgroundColor": green_bg if today_put_chg >= 0 else red_bg, "textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}},
+        {"range": f"O{r5}:R{r5}", "format": {"backgroundColor": today_bg, "textFormat": {"bold": True, "fontSize": 9}, "horizontalAlignment": "CENTER"}},
         {"range": f"A{r7}", "format": {"backgroundColor": red_bg, "textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}},
+        {"range": f"K{r7}", "format": {"textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}},
         {"range": f"O{r7}:R{r7}", "format": {"backgroundColor": alert_bg, "textFormat": {"bold": True, "fontSize": 10}, "horizontalAlignment": "CENTER"}},
         {"range": f"U{r7}", "format": {"backgroundColor": green_bg, "textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}},
-        {"range": f"N{r6}:O{r6}", "format": {"textFormat": {"bold": True}, "horizontalAlignment": "RIGHT"}},
-        {"range": f"P{r6}", "format": {"backgroundColor": red_bg if today_call_chg >= 0 else green_bg, "textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}},
-        {"range": f"Q{r6}", "format": {"backgroundColor": green_bg if today_put_chg >= 0 else red_bg, "textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}},
-        {"range": f"R{r6}:U{r6}", "format": {"backgroundColor": today_bg, "textFormat": {"bold": True, "fontSize": 9}, "horizontalAlignment": "CENTER"}},
         {"range": f"A{r8}:U{r8}", "format": {"backgroundColor": {"red": 0.92, "green": 0.92, "blue": 0.92}, "textFormat": {"bold": True, "fontSize": 9}, "horizontalAlignment": "CENTER", "wrapStrategy": "WRAP"}},
         {"range": f"K{r9}:K{last_row}", "format": {"textFormat": {"bold": True, "fontSize": 12}, "horizontalAlignment": "CENTER", "numberFormat": {"type": "NUMBER", "pattern": "0.00"}}},
         {"range": f"C{r9}:E{last_row}", "format": {"numberFormat": {"type": "NUMBER", "pattern": "0.00"}}},
@@ -717,6 +597,7 @@ def prepare_stock_block(data, ist_now, offset=0):
             formats.append({"range": f"U{curr_r}", "format": {"backgroundColor": bright_green_bg, "textFormat": {"bold": True}}})
 
     return updates, formats, merges
+
 def run_fno():
     ist_now = dt.datetime.utcnow() + dt.timedelta(hours=5, minutes=30)
     mins = ist_now.hour * 60 + ist_now.minute
@@ -727,7 +608,7 @@ def run_fno():
 
     token = (token_sheet.acell(TOKEN_CELL).value or "").strip()
     if not token:
-        print("❌ B1 માં access_token નથી.")
+        print("❌ A1 માં access_token નથી.")
         return
 
     stock_symbols = get_filtered_upside_stocks()
@@ -760,7 +641,7 @@ def run_fno():
         print("⚠️ No stock data fetched. Keeping old sheet data.")
         return
 
-    total_rows_needed = len(all_stocks_data) * 21 + 25
+    total_rows_needed = len(all_stocks_data) * 22 + 25
     fno_sheet = get_or_create_tab(TARGET_OC_TAB_NAME, rows=str(total_rows_needed), cols="25")
     if fno_sheet.row_count < total_rows_needed:
         fno_sheet.resize(rows=total_rows_needed, cols=25)
@@ -781,7 +662,6 @@ def run_fno():
 
     all_updates, all_formats, all_merges = [], [], []
 
-    # 1. Row 1 અને Row 2: A=NIFTY, B=Nifty Future (ફિક્સ), C થી O=Green પછી Red સેક્ટર
     nifty_fut_val = "0.0\n0.0 (0.00%)"
     if nifty_fut_key:
         try:
@@ -828,9 +708,8 @@ def run_fno():
             txt_color = {"red": 0.75, "green": 0.0, "blue": 0.0} if is_neg else {"red": 0.0, "green": 0.50, "blue": 0.0}
             all_formats.append({"range": f"{col_letter}2", "format": {"textFormat": {"bold": True, "fontSize": 10, "foregroundColor": txt_color}}})
 
-    # 2. Row 4 (offset=idx * 21 + 3) થી બધા FNO સ્ટોક્સના બ્લોક ગોઠવો
     for idx, s_data in enumerate(all_stocks_data):
-        u, f, m = prepare_stock_block(s_data, ist_now, offset=idx * 21 + 3)
+        u, f, m = prepare_stock_block(s_data, ist_now, offset=idx * 22 + 3)
         all_updates.extend(u)
         all_formats.extend(f)
         all_merges.extend(m)
@@ -847,7 +726,7 @@ def run_fno():
     if all_formats:
         fno_sheet.batch_format(all_formats)
     save_prev_store(prev_store)
-        # 3. નવી શીટ (Today_UpStocklist) માં Row 4 થી 15 કોલમ + PCR + Trend લખો (Row 1-3 સુરક્ષિત રાખીને)
+
     upside_ws = fno_spreadsheet.worksheet(UPSIDE_TAB_NAME)
     u_vals = upside_ws.get_all_values()
     if len(u_vals) >= 3:
@@ -906,4 +785,3 @@ def run_fno():
 
 if __name__ == "__main__":
     run_fno()
-
