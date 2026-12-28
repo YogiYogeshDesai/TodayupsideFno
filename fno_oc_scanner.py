@@ -652,7 +652,7 @@ def run_fno():
         f"A1:W{clear_rows}",
         {
             "backgroundColor": {"red": 1.0, "green": 1.0, "blue": 1.0},
-            "textFormat": {"bold": False, "foregroundColor": {"red": 0.0, "green": 0.0, "blue": 0.0}},
+            "textFormat": {"bold": False, "fontSize": 8, "foregroundColor": {"red": 0.0, "green": 0.0, "blue": 0.0}},
         },
     )
     try:
