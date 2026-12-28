@@ -11,7 +11,7 @@ import requests
 # ====== CONFIG ======
 TOKEN_SHEET_ID = "1kIKvEm7YGPdYwSH4aW6ozulQM0D1KwSjO9DNDz40jQY"
 TOKEN_TAB_NAME = "Config"
-TOKEN_CELL = "A1"
+TOKEN_CELL = "B1"
 
 FNO_SHEET_ID = "18JQJ84cl8DusMQZwaG5-llaMg6nltl0dBsFpr91DqZo"
 UPSIDE_TAB_NAME = "FNO_Upside"
