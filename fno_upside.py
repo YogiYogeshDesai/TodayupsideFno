@@ -21,9 +21,25 @@ source_ws = client.open_by_key(SOURCE_SHEET_ID).worksheet(SOURCE_TAB_NAME)
 all_values = source_ws.get_all_values()
 
 headers = [h.strip() for h in all_values[6][:15]]  # Row 7 (A7:O7) હેડર
+print("Sheet Headers:", headers)
+
 rows = [row[:15] for row in all_values[7:] if len(row) >= 15]  # Row 8 થી ડેટા
 
 df = pd.DataFrame(rows, columns=headers)
+
+# જો 'Volume X' ન હોય પણ 'Vol X' કે 'Volume_X' હોય તો તેનું નામ સરખું કરો
+for alt_name in ["Vol X", "Volume_X", "Vol_X", "Volume Ratio"]:
+    if alt_name in df.columns and "Volume X" not in df.columns:
+        df.rename(columns={alt_name: "Volume X"}, inplace=True)
+
+# જો 'Volume X' કોલમ શીટમાં હોય જ નહીં, તો 0 થી બનાવી દો જેથી KeyError ન આવે
+if "Volume X" not in df.columns:
+    print("Warning: 'Volume X' column not found in Dashboard! Using 0.")
+    df["Volume X"] = 0
+
+if "Day Recovery %" not in df.columns:
+    print("Warning: 'Day Recovery %' column not found in Dashboard! Using 0.")
+    df["Day Recovery %"] = 0
 
 # '%', ',' અને ખાલી જગ્યા હટાવીને numeric માં કન્વર્ટ કરો
 numeric_cols = [
@@ -72,9 +88,10 @@ backup_ws = get_or_create_tab(target_spreadsheet, PREV_DATA_TAB_NAME)
 ist = pytz.timezone("Asia/Kolkata")
 now_str = datetime.now(ist).strftime("%d-%b-%Y %H:%M:%S")
 
+output_headers = list(fno_upside.columns)
 output_data = (
     [[f"Last Updated: {now_str}", f"Total Stocks: {len(fno_upside)}"]]
-    + [headers]
+    + [output_headers]
     + fno_upside.astype(str).values.tolist()
 )
 
@@ -93,4 +110,3 @@ print(
     f"Success: {len(fno_upside)} FNO upside stocks updated in"
     f" '{TARGET_SHEET_NAME} -> {FNO_LIVE_TAB_NAME}'"
 )
-
