@@ -11,6 +11,13 @@ on:
         default: 'false'
         type: boolean
 
+concurrency:
+  group: fno-updater-group
+  cancel-in-progress: true
+
+jobs:
+
+
 jobs:
   update-oc-sheet:
     runs-on: ubuntu-latest
