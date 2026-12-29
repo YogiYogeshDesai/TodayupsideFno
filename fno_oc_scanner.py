@@ -23,6 +23,8 @@ PREV_DATA_TAB_NAME = "FNO_OC_PrevDay_Backup"
 MAX_STOCKS = 22
 SOURCE_SHEET_ID = "1KPjTSFWFK8HMvQuEKgMecGvGHWAYUPyM4rudv7eradQ"
 # ====================
+
+
 def safe_call(func, *args, **kwargs):
     for attempt in range(4):
         try:
@@ -39,11 +41,10 @@ def safe_call(func, *args, **kwargs):
 creds_dict = json.loads(os.environ.get("GCP_CREDENTIALS"))
 client = gspread.service_account_from_dict(creds_dict)
 
-# બીજી સ્ક્રિપ્ટ્સ સાથે ટાઈમિંગ ક્લેશ ટાળવા 10 સેકન્ડનો નાનો ગેપ
 time.sleep(10)
 
-token_ws_book = safe_call(client.open_by_key, TOKEN_SHEET_ID)
-token_sheet = safe_call(token_ws_book.worksheet, TOKEN_TAB_NAME)
+token_book = safe_call(client.open_by_key, TOKEN_SHEET_ID)
+token_sheet = safe_call(token_book.worksheet, TOKEN_TAB_NAME)
 fno_spreadsheet = safe_call(client.open_by_key, FNO_SHEET_ID)
 
 
@@ -55,7 +56,6 @@ def get_or_create_tab(tab_title, rows="800", cols="25"):
 
 
 prev_data_sheet = get_or_create_tab(PREV_DATA_TAB_NAME, rows="800", cols="25")
-
 
 COLUMNS = [
     "C_Vol", "C_PrevVol", "C_PrevCls", "C_PrevLow", "C_PrevHigh",
@@ -71,7 +71,6 @@ PREV_HEADERS = [
     "c_today_vol", "c_today_high", "c_today_low", "c_today_last",
     "p_today_vol", "p_today_high", "p_today_low", "p_today_last",
 ]
-
 def get_upstox_instruments_map():
     url = "https:" + "//assets." + "upstox." + "com/market-quote/instruments/exchange/NSE.json.gz"
     resp = requests.get(url, timeout=30)
@@ -97,9 +96,11 @@ def get_upstox_instruments_map():
     nifty_futs.sort(key=lambda x: x[0])
     nifty_fut_key = nifty_futs[0][1] if nifty_futs else None
     return eq_map, lot_map, nifty_fut_key
+
+
 def get_filtered_upside_stocks():
-    ws = fno_spreadsheet.worksheet(UPSIDE_TAB_NAME)
-    vals = ws.get_all_values()
+    ws = safe_call(fno_spreadsheet.worksheet, UPSIDE_TAB_NAME)
+    vals = safe_call(ws.get_all_values)
     if len(vals) < 3:
         return []
     headers = vals[1]
@@ -109,8 +110,9 @@ def get_filtered_upside_stocks():
     filtered = df[df["Price"] > 500].head(MAX_STOCKS)
     return [s.strip() for s in filtered["Symbol"].tolist() if s.strip()]
 
+
 def load_prev_store():
-    vals = prev_data_sheet.get_all_values()
+    vals = safe_call(prev_data_sheet.get_all_values)
     store = {}
     if len(vals) <= 6:
         return store
@@ -135,6 +137,7 @@ def load_prev_store():
                     continue
     return store
 
+
 def save_prev_store(store):
     rows = [PREV_HEADERS]
     for key in sorted(store.keys()):
@@ -147,17 +150,17 @@ def save_prev_store(store):
             d["c_today_vol"], d["c_today_high"], d["c_today_low"], d["c_today_last"],
             d["p_today_vol"], d["p_today_high"], d["p_today_low"], d["p_today_last"]
         ])
-    prev_data_sheet.clear()
-    prev_data_sheet.update("C7", rows, value_input_option="USER_ENTERED")
-    prev_data_sheet.batch_format([
+    padded_rows = rows + [[""] * len(PREV_HEADERS) for _ in range(150)]
+    safe_call(prev_data_sheet.update, range_name="C7", values=padded_rows, value_input_option="USER_ENTERED")
+    safe_call(prev_data_sheet.batch_format, [
         {"range": "C7:U7", "format": {"backgroundColor": {"red": 0.92, "green": 0.92, "blue": 0.92}, "textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}}
     ])
-
 BASE_UPSTOX = "https:" + "//api." + "upstox." + "com/v2"
 URL_CONTRACT = BASE_UPSTOX + "/option/contract"
 URL_CHAIN = BASE_UPSTOX + "/option/chain"
 URL_QUOTE = BASE_UPSTOX + "/market-quote/quotes"
 URL_CANDLE = BASE_UPSTOX + "/historical-candle"
+
 
 def get_historical_hl_lines(headers, inst_key, ist_now, spot=0.0):
     to_date = ist_now.strftime("%Y-%m-%d")
@@ -188,6 +191,7 @@ def get_historical_hl_lines(headers, inst_key, ist_now, spot=0.0):
         avg_range = 0.0
 
     tol = spot * 0.005 if spot > 0 else 50.0
+
     def fmt_val(val):
         v = float(val)
         if spot > 0 and v > 0 and abs(v - spot) <= tol:
@@ -204,6 +208,8 @@ def get_historical_hl_lines(headers, inst_key, ist_now, spot=0.0):
         m_lines.append(f"M{i+1} H: {fmt_val(mh)} | L: {fmt_val(ml)}")
 
     return (d_lines, w_lines, m_lines), avg_range
+
+
 def calculate_max_pain(df):
     if df.empty:
         return 0
@@ -219,6 +225,7 @@ def calculate_max_pain(df):
             mp_strike = test_s
     return int(mp_strike) if float(mp_strike).is_integer() else mp_strike
 
+
 def get_nearest_expiry(headers, inst_key, ist_now):
     try:
         resp = requests.get(URL_CONTRACT, params={"instrument_key": inst_key}, headers=headers, timeout=15)
@@ -233,7 +240,6 @@ def get_nearest_expiry(headers, inst_key, ist_now):
     except Exception as e:
         print(f"Expiry error ({inst_key}): {e}")
     return None
-
 def fetch_stock_data(stock_name, inst_key, lot_size, headers, ist_now, prev_store):
     expiry_date = get_nearest_expiry(headers, inst_key, ist_now)
     if not expiry_date:
@@ -303,7 +309,6 @@ def fetch_stock_data(stock_name, inst_key, lot_size, headers, ist_now, prev_stor
         except Exception:
             pass
         return 0.0, 0.0, 0.0, 0.0
-
     rows = []
     for item in oc_filtered:
         strike = float(item.get('strike_price', 0))
@@ -628,7 +633,8 @@ def run_fno():
         print("⏸️ Market closed. Skipping FNO update.")
         return
 
-    token = (token_sheet.acell(TOKEN_CELL).value or "").strip()
+    token_cell_obj = safe_call(token_sheet.acell, TOKEN_CELL)
+    token = (token_cell_obj.value or "").strip()
     if not token:
         print("❌ A1 માં access_token નથી.")
         return
@@ -666,7 +672,7 @@ def run_fno():
     total_rows_needed = len(all_stocks_data) * 22 + 25
     fno_sheet = get_or_create_tab(TARGET_OC_TAB_NAME, rows=str(total_rows_needed), cols="25")
     if fno_sheet.row_count < total_rows_needed:
-        fno_sheet.resize(rows=total_rows_needed, cols=25)
+        safe_call(fno_sheet.resize, rows=total_rows_needed, cols=25)
 
     clear_rows = max(fno_sheet.row_count, total_rows_needed)
     safe_call(fno_sheet.batch_clear, [f"A1:W{clear_rows}"])
@@ -773,6 +779,7 @@ def run_fno():
                     "wrapStrategy": "WRAP",
                 },
             })
+
     for idx, s_data in enumerate(all_stocks_data):
         u, f, m = prepare_stock_block(s_data, ist_now, offset=idx * 22 + 3)
         all_updates.extend(u)
@@ -785,16 +792,16 @@ def run_fno():
         for m_r in all_merges
     ]
     if merge_reqs:
-        fno_spreadsheet.batch_update({"requests": merge_reqs})
+        safe_call(fno_spreadsheet.batch_update, {"requests": merge_reqs})
     if all_updates:
-        fno_sheet.batch_update(all_updates, value_input_option="USER_ENTERED")
+        safe_call(fno_sheet.batch_update, all_updates, value_input_option="USER_ENTERED")
     if all_formats:
-        fno_sheet.batch_format(all_formats)
+        safe_call(fno_sheet.batch_format, all_formats)
 
     save_prev_store(prev_store)
 
-    upside_ws = fno_spreadsheet.worksheet(UPSIDE_TAB_NAME)
-    u_vals = upside_ws.get_all_values()
+    upside_ws = safe_call(fno_spreadsheet.worksheet, UPSIDE_TAB_NAME)
+    u_vals = safe_call(upside_ws.get_all_values)
     if len(u_vals) >= 3:
         u_headers = u_vals[1][:15] + ["PCR", "Trend"]
         u_map = {}
@@ -837,10 +844,7 @@ def run_fno():
                 row_num += 1
 
         list_sheet = get_or_create_tab(STOCK_LIST_TAB_NAME, rows="100", cols="20")
-
-        # batch_clear અલગથી કરવાને બદલે નીચે 60 ખાલી રો ઉમેરી 1 જ Write Request માં અપડેટ કરો
         padded_list_rows = final_list_rows + [[""] * 17 for _ in range(60)]
-
         safe_call(
             list_sheet.format,
             "A5:Q100",
