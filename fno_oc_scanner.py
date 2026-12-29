@@ -1,3 +1,4 @@
+import copy
 import datetime as dt
 import gzip
 import io
@@ -792,11 +793,11 @@ def run_fno():
         for m_r in all_merges
     ]
     if merge_reqs:
-        safe_call(fno_spreadsheet.batch_update, {"requests": merge_reqs})
+        safe_call(lambda: fno_spreadsheet.batch_update({"requests": copy.deepcopy(merge_reqs)}))
     if all_updates:
-        safe_call(fno_sheet.batch_update, all_updates, value_input_option="USER_ENTERED")
+        safe_call(lambda: fno_sheet.batch_update(copy.deepcopy(all_updates), value_input_option="USER_ENTERED"))
     if all_formats:
-        safe_call(fno_sheet.batch_format, all_formats)
+        safe_call(lambda: fno_sheet.batch_format(copy.deepcopy(all_formats)))
 
     save_prev_store(prev_store)
 
