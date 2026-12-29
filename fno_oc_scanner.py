@@ -669,8 +669,9 @@ def run_fno():
         fno_sheet.resize(rows=total_rows_needed, cols=25)
 
     clear_rows = max(fno_sheet.row_count, total_rows_needed)
-    fno_sheet.batch_clear([f"A1:W{clear_rows}"])
-    fno_sheet.format(
+    safe_call(fno_sheet.batch_clear, [f"A1:W{clear_rows}"])
+    safe_call(
+        fno_sheet.format,
         f"A1:W{clear_rows}",
         {
             "backgroundColor": {"red": 1.0, "green": 1.0, "blue": 1.0},
@@ -678,7 +679,7 @@ def run_fno():
         },
     )
     try:
-        fno_sheet.unmerge_cells(f"A1:W{clear_rows}")
+        safe_call(fno_sheet.unmerge_cells, f"A1:W{clear_rows}")
     except Exception:
         pass
 
@@ -703,8 +704,9 @@ def run_fno():
         except Exception as e:
             print(f"Nifty Future quote error: {e}")
 
-    dash_ws = client.open_by_key(SOURCE_SHEET_ID).worksheet("Dashboard")
-    sector_vals = dash_ws.get("A1:O2")
+    dash_book = safe_call(client.open_by_key, SOURCE_SHEET_ID)
+    dash_ws = safe_call(dash_book.worksheet, "Dashboard")
+    sector_vals = safe_call(dash_ws.get, "A1:O2")
     if sector_vals and len(sector_vals) >= 2:
         fixed_headers = [sector_vals[0][1], "Nifty Future"]
         fixed_values = [sector_vals[1][1], nifty_fut_val]
