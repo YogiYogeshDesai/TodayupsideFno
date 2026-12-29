@@ -1,7 +1,9 @@
 from datetime import datetime
 import json
 import os
+import time
 import gspread
+from gspread.exceptions import APIError
 import pandas as pd
 import pytz
 
@@ -76,11 +78,26 @@ fno_upside = fno_upside.sort_values(by="Change %", ascending=False)
 
 target_spreadsheet = client.open_by_key(TARGET_SHEET_ID)
 
+
 def get_or_create_tab(spreadsheet, tab_name):
     try:
         return spreadsheet.worksheet(tab_name)
     except gspread.WorksheetNotFound:
         return spreadsheet.add_worksheet(title=tab_name, rows="300", cols="20")
+
+
+def safe_write(func, *args, **kwargs):
+    for attempt in range(4):
+        try:
+            return func(*args, **kwargs)
+        except APIError as e:
+            if "429" in str(e):
+                print("⚠️ Google Sheets Quota (429) hit! Waiting 60s...")
+                time.sleep(60)
+            else:
+                raise e
+    raise Exception("Failed after 4 retries due to Google Sheets API Quota.")
+
 
 live_ws = get_or_create_tab(target_spreadsheet, FNO_LIVE_TAB_NAME)
 backup_ws = get_or_create_tab(target_spreadsheet, PREV_DATA_TAB_NAME)
@@ -95,15 +112,24 @@ output_data = (
     + fno_upside.astype(str).values.tolist()
 )
 
-# લાઈવ ટેબ (FNO_Upside) અપડેટ કરો
-live_ws.clear()
-live_ws.update(output_data, value_input_option="USER_ENTERED")
+# લાઈવ ટેબ (FNO_Upside) અપડેટ કરો (1 જ Write Request માં ડેટા + નીચેની 150 રો સાફ થશે)
+padded_data = output_data + [[""] * len(output_headers) for _ in range(150)]
+safe_write(
+    live_ws.update,
+    range_name="A1",
+    values=padded_data,
+    value_input_option="USER_ENTERED",
+)
 
 # જો માર્કેટ બંધ થવાનો સમય (3:25 PM પછી) હોય તો FNO_PrevDay_Backup માં પણ સેવ કરો
 current_time = datetime.now(ist).time()
 if current_time.hour == 15 and current_time.minute >= 25:
-    backup_ws.clear()
-    backup_ws.update(output_data, value_input_option="USER_ENTERED")
+    safe_write(
+        backup_ws.update,
+        range_name="A1",
+        values=padded_data,
+        value_input_option="USER_ENTERED",
+    )
     print("Backup also updated in FNO_PrevDay_Backup!")
 
 print(
