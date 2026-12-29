@@ -1,4 +1,4 @@
-name: Update FNO Option Chain
+name: FNO Option Chain Scanner
 
 on:
   schedule:
