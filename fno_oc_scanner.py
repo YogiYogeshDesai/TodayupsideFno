@@ -566,7 +566,7 @@ def prepare_stock_block(data, ist_now, offset=0):
         {"range": f"O{r7}:R{r7}", "format": {"backgroundColor": alert_bg, "textFormat": {"bold": True, "fontSize": 10}, "horizontalAlignment": "CENTER"}},
         {"range": f"U{r7}", "format": {"backgroundColor": green_bg, "textFormat": {"bold": True}, "horizontalAlignment": "CENTER"}},
         {"range": f"A{r8}:U{r8}", "format": {"backgroundColor": {"red": 0.92, "green": 0.92, "blue": 0.92}, "textFormat": {"bold": True, "fontSize": 9}, "horizontalAlignment": "CENTER", "wrapStrategy": "WRAP"}},
-        {"range": f"K{r9}:K{last_row}", "format": {"textFormat": {"bold": True, "fontSize": 12}, "horizontalAlignment": "CENTER", "numberFormat": {"type": "NUMBER", "pattern": "0.00"}}},
+        {"range": f"K{r9}:K{last_row}", "format": {"textFormat": {"bold": True, "fontSize": 10}, "horizontalAlignment": "CENTER", "numberFormat": {"type": "NUMBER", "pattern": "0.00"}}},
         {"range": f"C{r9}:E{last_row}", "format": {"numberFormat": {"type": "NUMBER", "pattern": "0.00"}}},
         {"range": f"J{r9}:J{last_row}", "format": {"numberFormat": {"type": "NUMBER", "pattern": "0.00"}}},
         {"range": f"L{r9}:L{last_row}", "format": {"numberFormat": {"type": "NUMBER", "pattern": "0.00"}}},
@@ -575,7 +575,7 @@ def prepare_stock_block(data, ist_now, offset=0):
 
     atm_row_num = r9 + atm_pos
     formats.append({"range": f"A{atm_row_num}:U{atm_row_num}", "format": {"backgroundColor": {"red": 1.0, "green": 0.95, "blue": 0.4}, "textFormat": {"bold": True}}})
-    formats.append({"range": f"K{atm_row_num}", "format": {"backgroundColor": {"red": 1.0, "green": 0.95, "blue": 0.4}, "textFormat": {"bold": True, "fontSize": 12}}})
+    formats.append({"range": f"K{atm_row_num}", "format": {"backgroundColor": {"red": 1.0, "green": 0.95, "blue": 0.4}, "textFormat": {"bold": True, "fontSize": 10}}})
     formats.append({"range": f"I{r9 + max_c_idx}", "format": {"backgroundColor": dark_red_bg, "textFormat": {"bold": True}}})
     formats.append({"range": f"M{r9 + max_p_idx}", "format": {"backgroundColor": dark_green_bg, "textFormat": {"bold": True}}})
 
