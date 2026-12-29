@@ -4,7 +4,9 @@ import io
 import json
 import os
 import re
+import time
 import gspread
+from gspread.exceptions import APIError
 import pandas as pd
 import requests
 
@@ -21,20 +23,39 @@ PREV_DATA_TAB_NAME = "FNO_OC_PrevDay_Backup"
 MAX_STOCKS = 22
 SOURCE_SHEET_ID = "1KPjTSFWFK8HMvQuEKgMecGvGHWAYUPyM4rudv7eradQ"
 # ====================
+def safe_call(func, *args, **kwargs):
+    for attempt in range(4):
+        try:
+            return func(*args, **kwargs)
+        except APIError as e:
+            if "429" in str(e):
+                print("⚠️ Google Sheets Quota (429) hit! Waiting 60s...")
+                time.sleep(60)
+            else:
+                raise e
+    raise Exception("Failed after 4 retries due to Google Sheets API Quota.")
+
 
 creds_dict = json.loads(os.environ.get("GCP_CREDENTIALS"))
 client = gspread.service_account_from_dict(creds_dict)
 
-token_sheet = client.open_by_key(TOKEN_SHEET_ID).worksheet(TOKEN_TAB_NAME)
-fno_spreadsheet = client.open_by_key(FNO_SHEET_ID)
+# બીજી સ્ક્રિપ્ટ્સ સાથે ટાઈમિંગ ક્લેશ ટાળવા 10 સેકન્ડનો નાનો ગેપ
+time.sleep(10)
+
+token_ws_book = safe_call(client.open_by_key, TOKEN_SHEET_ID)
+token_sheet = safe_call(token_ws_book.worksheet, TOKEN_TAB_NAME)
+fno_spreadsheet = safe_call(client.open_by_key, FNO_SHEET_ID)
+
 
 def get_or_create_tab(tab_title, rows="800", cols="25"):
     try:
-        return fno_spreadsheet.worksheet(tab_title)
+        return safe_call(fno_spreadsheet.worksheet, tab_title)
     except gspread.exceptions.WorksheetNotFound:
-        return fno_spreadsheet.add_worksheet(title=tab_title, rows=rows, cols=cols)
+        return safe_call(fno_spreadsheet.add_worksheet, title=tab_title, rows=rows, cols=cols)
+
 
 prev_data_sheet = get_or_create_tab(PREV_DATA_TAB_NAME, rows="800", cols="25")
+
 
 COLUMNS = [
     "C_Vol", "C_PrevVol", "C_PrevCls", "C_PrevLow", "C_PrevHigh",
@@ -814,17 +835,27 @@ def run_fno():
                 row_num += 1
 
         list_sheet = get_or_create_tab(STOCK_LIST_TAB_NAME, rows="100", cols="20")
-        list_sheet.batch_clear(["A4:Q100"])
-        list_sheet.format(
+
+        # batch_clear અલગથી કરવાને બદલે નીચે 60 ખાલી રો ઉમેરી 1 જ Write Request માં અપડેટ કરો
+        padded_list_rows = final_list_rows + [[""] * 17 for _ in range(60)]
+
+        safe_call(
+            list_sheet.format,
             "A5:Q100",
             {
                 "backgroundColor": {"red": 1.0, "green": 1.0, "blue": 1.0},
                 "textFormat": {"bold": False},
             },
         )
-        list_sheet.update("A4", final_list_rows, value_input_option="USER_ENTERED")
-        list_sheet.batch_format(trend_formats)
+        safe_call(
+            list_sheet.update,
+            range_name="A4",
+            values=padded_list_rows,
+            value_input_option="USER_ENTERED",
+        )
+        safe_call(list_sheet.batch_format, trend_formats)
         print("Today_UpStocklist updated from Row 4 successfully!")
+
 
 if __name__ == "__main__":
     run_fno()
